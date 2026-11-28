@@ -1,5 +1,6 @@
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
 import type { Event, Journey } from '../src/types';
+import { randomUUID } from 'node:crypto';
 
 const web = process.env.REHOP_TEST_WEB ?? 'http://localhost:3000';
 const api = process.env.REHOP_TEST_API ?? 'http://localhost:8000';
@@ -16,7 +17,28 @@ async function tick(request: APIRequestContext, id: string, steps: number) {
 }
 
 async function openScenario(page: Page, request: APIRequestContext, scenario: string, quotes = false) {
-  const response = await request.post(`${api}/api/v1/scenarios/${scenario}/run`, { data: {} });
+  await page.goto(web);
+  const rider = await page.evaluate(() => new Promise<string>((resolve, reject) => {
+    const open = indexedDB.open('rehop-booking', 1);
+    open.onupgradeneeded = () => open.result.createObjectStore('identity');
+    open.onerror = () => reject(open.error);
+    open.onsuccess = () => {
+      const db = open.result;
+      const transaction = db.transaction('identity', 'readwrite');
+      const store = transaction.objectStore('identity');
+      const read = store.get('rider');
+      let id: string;
+      read.onsuccess = () => {
+        id = read.result ?? crypto.randomUUID();
+        if (!read.result) store.put(id, 'rider');
+      };
+      transaction.oncomplete = () => { db.close(); resolve(id); };
+      transaction.onabort = () => { db.close(); reject(transaction.error); };
+    };
+  }));
+  const response = await request.post(`${api}/api/v1/scenarios/${scenario}/run`, {
+    data: {}, headers: { 'X-Ride-Rider': rider },
+  });
   expect(response.ok()).toBe(true);
   const journey: Journey = await response.json();
   await page.goto(quotes ? `${web}/compare?journey=${journey.id}` : `${web}/journey/${journey.id}`);
@@ -32,7 +54,9 @@ async function reachQuotes(page: Page) {
 }
 
 async function bookRecommended(page: Page) {
+  const submitted = page.waitForRequest(request => request.method() === 'POST' && request.url().endsWith('/book'));
   await page.getByRole('button', { name: 'Book', exact: true }).click();
+  return (await submitted).headers()['x-ride-rider'];
 }
 
 test('interprets, books, switches and confirms pickup on one simulated journey', async ({ page, request }) => {
@@ -221,6 +245,31 @@ for (const width of [390, 1366]) {
   });
 }
 
+for (const width of [390, 1366]) {
+  test(`P14 rejects a different rider and recovers from real catch-up at ${width}px`, async ({ page, request }) => {
+    await page.setViewportSize({ width, height: 900 });
+    const { id } = await openScenario(page, request, 'S03');
+    const play = `${api}/api/v1/journeys/${id}/play`;
+    const denied = await request.post(play, { data: { speed: 20 }, headers: { 'X-Ride-Rider': randomUUID() } });
+    expect(denied.status()).toBe(403);
+    const controls = page.getByRole('region', { name: 'Simulated pickup speed' });
+    await controls.getByRole('button', { name: /Fast-forward pickup/ }).click();
+    await expect(controls.getByRole('status')).toHaveText('Pickup running at 20×.');
+    await page.route(play, async route => {
+      expect(route.request().headers()['x-ride-rider']).toMatch(/^[0-9a-f-]{36}$/);
+      expect((await request.post(`${api}/test/journeys/${id}/clock-debt`)).ok()).toBe(true);
+      await route.continue();
+    }, { times: 1 });
+    const catchingUp = page.waitForResponse(response => response.url() === play && response.status() === 409);
+    const normal = controls.getByRole('button', { name: 'Normal speed' });
+    await normal.click();
+    expect(await (await catchingUp).json()).toMatchObject({ error: { code: 'PLAYBACK_CATCHING_UP' } });
+    await expect(controls.getByRole('status')).toContainText('Ride playback is catching up.');
+    await normal.click();
+    await expect(controls.getByRole('status')).toHaveText('Pickup running at 1×.');
+  });
+}
+
 test('tracking shows an automatically booked replacement after confirmed driver cancellation', async ({ page, request }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   const original = await openScenario(page, request, 'S04');
@@ -273,7 +322,7 @@ test('pickup speed controls advance the opt-in ride and its automatic replacemen
   await page.getByRole('switch', { name: /^Auto-rebook if my driver cancels/ }).check();
   await page.getByRole('button', { name: 'Find my ride' }).click();
   const id = await reachQuotes(page);
-  await bookRecommended(page);
+  const rider = await bookRecommended(page);
   await expect(page).toHaveURL(`${web}/journey/${id}`);
 
   const playback = page.getByRole('region', { name: 'Simulated pickup speed' });
@@ -286,6 +335,7 @@ test('pickup speed controls advance the opt-in ride and its automatic replacemen
   const original = await getJourney(request, id);
   expect(original.policy.auto_rebook_on_confirmed_driver_cancel).toBe(true);
   const cancelled = await request.post(`${api}/api/v1/sim/journeys/${id}/inject`, {
+    headers: { 'X-Ride-Rider': rider },
     data: { kind: 'DRIVER_CANCEL', params: {} },
   });
   expect(cancelled.ok()).toBe(true);
@@ -327,13 +377,14 @@ test('a driver cancellation makes manual replacement the next step when auto-reb
   await expect(page.getByRole('switch', { name: /^Auto-rebook if my driver cancels/ })).not.toBeChecked();
   await page.getByRole('button', { name: 'Find my ride' }).click();
   const id = await reachQuotes(page);
-  await bookRecommended(page);
+  const rider = await bookRecommended(page);
   await expect(page).toHaveURL(`${web}/journey/${id}`);
   const original = await getJourney(request, id);
   expect(original.active_ride_id).toBeTruthy();
   expect(original.policy.auto_rebook_on_confirmed_driver_cancel).toBe(false);
 
   const cancellation = await request.post(`${api}/api/v1/sim/journeys/${id}/inject`, {
+    headers: { 'X-Ride-Rider': rider },
     data: { kind: 'DRIVER_CANCEL', params: {} },
   });
   expect(cancellation.ok()).toBe(true);
