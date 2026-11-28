@@ -3,6 +3,7 @@
 from copy import deepcopy
 from dataclasses import replace
 from datetime import timedelta
+from math import ceil
 from random import Random
 
 from app.domain.errors import SimulationError
@@ -11,6 +12,7 @@ from app.domain.state_machine import ACTIVE_RIDE_STATES, TERMINAL_JOURNEY_STATES
 from app.schemas.requests import JourneyCreate, RecoveryPolicy
 from app.services.journey_service import JourneyService
 from app.simulation.engine import BASE_TIME, LOCATIONS, Session
+from app.simulation.profiles import PROFILES
 from app.simulation.providers import ProviderRandom, SimulatedMobilityAdapter
 from app.storage.ids import IdFactory
 
@@ -29,7 +31,11 @@ FAMILIES = {
     "cancel_prone": {"driver_cancel_hazard_per_min": 0.2},
     "stale_gps": {"gps_dropout_hazard_per_min": 0.6, "mean_stall_sec": 90},
 }
-DEADLINES_MIN = {"tight": 5, "normal": 10, "relaxed": 15}
+DEADLINES_MIN = {
+    "tight": 3,
+    "normal": 8,
+    "relaxed": 15,
+}  # Minutes added to initial movement ETA.
 
 
 def trip_spec(seed):
@@ -47,10 +53,36 @@ class BenchmarkService(JourneyService):
         self.intelligence = STRATEGIES[strategy]()
         self.futures = {}
         self.original_trace = []
+        self.initial_eta_sec = None
+        self.quoted_eta_sec = None
+        self.ride_profiles = {}
+        self.ride_providers = {}
+
+    def _book(self, journey, quote_id, *, replacement):
+        if replacement and journey.ride is None:
+            quote = next(q for q in journey.quotes if q.quote_id == quote_id)
+            journey.adapters[quote.provider].profile = PROFILES[quote.provider]
+        return super()._book(journey, quote_id, replacement=replacement)
 
     def _create_driver_sim(self, journey):
+        adapter = journey.adapters[journey.ride.provider]
+        adapter.profile = (
+            replace(PROFILES[adapter.name], **FAMILIES[self.spec["family"]])
+            if journey.ride_count == 1
+            else PROFILES[adapter.name]
+        )
+        self.ride_profiles[journey.ride.ride_id] = adapter.profile
+        self.ride_providers[journey.ride.ride_id] = adapter.name
         journey.ride.distance_to_pickup_m = round(self.spec["distance_m"])
         driver = super()._create_driver_sim(journey)
+        if journey.ride_count == 1:
+            self.quoted_eta_sec = journey.ride.eta_sec
+            self.initial_eta_sec = ceil(
+                driver.initial_distance_m / driver.current_speed_mps
+            )
+            journey.need_by = BASE_TIME + timedelta(
+                seconds=self.initial_eta_sec + DEADLINES_MIN[self.spec["deadline"]] * 60
+            )
         shadow = driver.model_copy(deep=True)
         adapter = journey.adapters[journey.ride.provider]
         state = deepcopy(adapter.state)
@@ -102,8 +134,11 @@ def run_trip(seed, strategy, manual_delay=MANUAL_REBOOK_DELAY_SEC, keep_trace=Fa
         scenario_ids=IdFactory(),
         profiled=True,
     )
-    for adapter in journey.adapters.values():
-        adapter.profile = replace(adapter.profile, **FAMILIES[spec["family"]])
+    # Rejected bookings have no sampled driver speed. Keep a quoted-ETA fallback
+    # until the first accepted ride supplies the movement-based initial ETA.
+    journey.need_by = BASE_TIME + timedelta(
+        seconds=journey.quotes[0].pickup_eta_sec + deadline
+    )
     service = BenchmarkService(seed, strategy)
     safety = {
         "duplicate_active_booking_count": 0,
@@ -117,6 +152,7 @@ def run_trip(seed, strategy, manual_delay=MANUAL_REBOOK_DELAY_SEC, keep_trace=Fa
     except SimulationError as error:
         if error.code not in {"BOOKING_FAILED", "BOOKING_UNCONFIRMED"}:
             raise
+    deadline = (journey.need_by - BASE_TIME).total_seconds()
     original_fare = journey.quotes[0].estimated_fare_inr
     original_arrival = next(iter(service.futures.values()), (None, None))[0]
     original_timely = original_arrival is not None and original_arrival <= deadline
@@ -215,6 +251,7 @@ def run_trip(seed, strategy, manual_delay=MANUAL_REBOOK_DELAY_SEC, keep_trace=Fa
             e.type in {"RIDE_CONFIRMED", "RECOVERY_STARTED", "RIDE_CANCEL_REQUESTED"}
             for e in journey.events[stopped_seq:]
         )
+    deadline = (journey.need_by - BASE_TIME).total_seconds()
     original_arrival = next(iter(service.futures.values()), (None, None))[0]
     original_timely = original_arrival is not None and original_arrival <= deadline
     success = journey.state == "PICKUP_CONFIRMED"
@@ -230,6 +267,8 @@ def run_trip(seed, strategy, manual_delay=MANUAL_REBOOK_DELAY_SEC, keep_trace=Fa
         "simulated": True,
         "seed": seed,
         "strategy": strategy,
+        "deadline_sec": deadline,
+        "initial_eta_sec": service.initial_eta_sec,
         **spec,
         "state": journey.state,
         "success": success,
@@ -245,6 +284,8 @@ def run_trip(seed, strategy, manual_delay=MANUAL_REBOOK_DELAY_SEC, keep_trace=Fa
         "risk_observations": risks,
     }
     if keep_trace:
+        row["ride_profiles"] = service.ride_profiles
+        row["ride_providers"] = service.ride_providers
         row["original_trace"] = service.original_trace
         row["original_observed"] = observed_original
     return row

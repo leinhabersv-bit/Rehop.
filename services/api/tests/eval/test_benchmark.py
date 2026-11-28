@@ -12,7 +12,7 @@ from eval.simulation import run_trip  # noqa: E402
 
 
 @pytest.mark.slow
-@pytest.mark.parametrize("seed", range(1, 21))
+@pytest.mark.parametrize("seed", range(2026, 2046))
 def test_original_motion_is_paired_across_strategies(seed):
     rows = [run_trip(seed, strategy, keep_trace=True) for strategy in ("B0", "B1", "B2")]
     assert rows[0]["original_trace"] == rows[1]["original_trace"] == rows[2]["original_trace"]
@@ -112,3 +112,19 @@ def test_manual_baseline_keeps_waiting_after_a_successful_manual_rebook():
     strategy = NoRecovery()
     assert strategy.decide(context).type == "MONITOR"
     assert strategy.decide(replace(context, active_ride=None)).type == "REQUEST_APPROVAL"
+
+
+@pytest.mark.parametrize("seed", [2027, 2032, 2037, 2042, 2047])
+def test_stall_family_replacements_use_their_normal_provider_profile(seed):
+    from app.simulation.profiles import PROFILES
+
+    row = run_trip(seed, "B2", keep_trace=True)
+    assert row["family"] == "stall"
+    profiles = row["ride_profiles"]
+    assert profiles, "This tuning seed must have an accepted original booking."
+    first = next(iter(profiles))
+    assert profiles[first].mean_stall_sec == 900
+    replacements = [ride_id for ride_id in profiles if ride_id != first]
+    assert replacements, "This tuning seed must exercise replacement creation."
+    for ride_id in replacements:
+        assert profiles[ride_id] == PROFILES[row["ride_providers"][ride_id]]

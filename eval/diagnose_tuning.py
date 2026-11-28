@@ -1,7 +1,6 @@
 """Diagnose simulated tuning seeds only; never reads the benchmark held-out report."""
 
 import json
-import math
 import sys
 from collections import Counter
 from pathlib import Path
@@ -12,7 +11,6 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "services/api"))
 
-from datetime import timedelta
 
 from app.simulation.engine import BASE_TIME
 
@@ -20,35 +18,19 @@ from eval import simulation
 from eval.metrics import percentile
 
 TUNING_SEEDS = range(2026, 2276)
-PROPOSED_SLACK_MIN = {"tight": 3, "normal": 8, "relaxed": 15}
+PROPOSED_SLACK_MIN = simulation.DEADLINES_MIN
 BaseService = simulation.BenchmarkService
 
 
 class DiagnosticService(BaseService):
-    def __init__(self, seed, strategy, *, calibrated=False):
+    def __init__(self, seed, strategy):
         assert seed in TUNING_SEEDS, "Only simulated tuning seeds are permitted."
         super().__init__(seed, strategy)
-        self.calibrated = calibrated
         self.decisions = []
         self.skipped = Counter()
         self.ever_elevated = False
         self.initial_eta_sec = None
         self.quoted_eta_sec = None
-
-    def _create_driver_sim(self, journey):
-        driver = super()._create_driver_sim(journey)
-        if journey.ride_count == 1:
-            self.quoted_eta_sec = journey.ride.eta_sec
-            self.initial_eta_sec = math.ceil(
-                driver.initial_distance_m / driver.current_speed_mps
-            )
-            if self.calibrated:
-                seconds = (
-                    self.initial_eta_sec
-                    + 60 * PROPOSED_SLACK_MIN[self.spec["deadline"]]
-                )
-                journey.need_by = BASE_TIME + timedelta(seconds=seconds)
-        return driver
 
     def _decision(self, journey, candidates, features=None):
         decision = super()._decision(journey, candidates, features)
@@ -84,11 +66,11 @@ class DiagnosticService(BaseService):
         return snapshot
 
 
-def execute(seed, strategy, calibrated=False):
+def execute(seed, strategy):
     services = []
 
     def factory(seed, strategy):
-        service = DiagnosticService(seed, strategy, calibrated=calibrated)
+        service = DiagnosticService(seed, strategy)
         services.append(service)
         return service
 
@@ -97,11 +79,7 @@ def execute(seed, strategy, calibrated=False):
         row = simulation.run_trip(seed, strategy)
     service = services[0]
     original = next(iter(service.futures.values()), (None, None))
-    deadline = (
-        service.initial_eta_sec + 60 * PROPOSED_SLACK_MIN[row["deadline"]]
-        if calibrated and service.initial_eta_sec is not None
-        else simulation.DEADLINES_MIN[row["deadline"]] * 60
-    )
+    deadline = row["deadline_sec"]
     row.update(
         deadline_met=row["success"] and row["pickup_sec"] <= deadline,
         deadline_sec=deadline,
@@ -247,12 +225,6 @@ def diagnose():
             "trips": group,
         }
     baseline = [r for r in rows if r["strategy"] == "B0"]
-    calibrated = [execute(seed, "B0", calibrated=True) for seed in TUNING_SEEDS]
-    assert all(
-        (a["seed"], a["success"], a["pickup_sec"], a["original_arrival_sec"])
-        == (b["seed"], b["success"], b["pickup_sec"], b["original_arrival_sec"])
-        for a, b in zip(baseline, calibrated, strict=True)
-    )
     return {
         "simulated": True,
         "scope": "Tuning seeds 2026–2275 only; no held-out input read or executed.",
@@ -265,13 +237,15 @@ def diagnose():
             "Auto-rebook decisions after driver cancellation do not need approval; their reasons are shown separately.",
             "No original arrival exists for cancelled, rejected-initial-booking or observation-censored originals; slack is undefined there.",
             "Initial quoted ETA is profile-defined and does not vary with sampled start distance. Proposed ETA is ceil(initial distance / sampled speed), before motion, without observing future arrival.",
-            "Proposed deadlines apply only to B0 diagnostics here. Original benchmark reports and runner defaults are untouched.",
+            "Approved deadlines use initial movement ETA plus 3/8/15 minutes for all three strategies. Original main and held-out report artifacts are untouched.",
+            "Rejected initial bookings have no sampled driver speed; their deadline uses quoted ETA plus bucket slack until a driver is accepted.",
+            "Family overrides apply only to the original ride. Replacement rides use normal provider profiles and separate per-ride motion streams.",
             "The 30-minute pickup observation limit remains fixed and may censor pickups before a relaxed deadline.",
         ],
         "by_family": breakdown(rows, "family"),
         "by_deadline": breakdown(rows, "deadline"),
         "b2_failed_diagnostics": failures,
-        "old_b0_slack_sec": slack(baseline),
+        "b0_slack_sec": slack(baseline),
         "initial_eta_sec": distribution(
             [r["initial_eta_sec"] for r in baseline if r["initial_eta_sec"] is not None]
         ),
@@ -281,9 +255,9 @@ def diagnose():
         "proposal": {
             "initial_eta_definition": "ceil(initial distance_m / sampled driver speed_mps)",
             "additional_minutes": PROPOSED_SLACK_MIN,
-            "b0_by_family": breakdown(calibrated, "family"),
-            "b0_by_deadline": breakdown(calibrated, "deadline"),
-            "b0_slack_sec": slack(calibrated),
+            "b0_by_family": breakdown(baseline, "family"),
+            "b0_by_deadline": breakdown(baseline, "deadline"),
+            "b0_slack_sec": slack(baseline),
         },
     }
 
@@ -321,10 +295,10 @@ def markdown(report):
         "## Simulated original-driver deadline slack",
         "",
         "```json",
-        json.dumps(report["old_b0_slack_sec"], indent=2),
+        json.dumps(report["b0_slack_sec"], indent=2),
         "```",
         "",
-        "## Proposed simulated deadline calibration",
+        "## Approved simulated deadline calibration",
         "",
         "Use the initial movement-based ETA plus 3 / 8 / 15 minutes for tight / normal / relaxed.",
         "This differs from the profile's quoted ETA. Neither uses future realised arrival.",
