@@ -1,0 +1,741 @@
+{
+  "simulated": true,
+  "scope": "Tuning seeds 2026\u20132275 only; no held-out input read or executed.",
+  "notes": [
+    "All results are simulated under fictional profiles; RiskConfig and DecisionConfig unchanged.",
+    "Actual policy calls are recorded separately from ticks skipped by JourneyService's risk gate.",
+    "Counts include repeated assessments of a trip; reason categories overlap.",
+    "Actual decision calls include approval revalidation, so REQUEST_APPROVAL return counts exceed distinct rider proposals.",
+    "NO_ELIGIBLE_BACKUP does not identify a unique filter cause; fare, availability, cooldown and attempts can interact.",
+    "Auto-rebook decisions after driver cancellation do not need approval; their reasons are shown separately.",
+    "No original arrival exists for cancelled, rejected-initial-booking or observation-censored originals; slack is undefined there.",
+    "Initial quoted ETA is profile-defined and does not vary with sampled start distance. Proposed ETA is ceil(initial distance / sampled speed), before motion, without observing future arrival.",
+    "Approved deadlines use initial movement ETA plus 3/8/15 minutes for all three strategies. Original main and held-out report artifacts are untouched.",
+    "Rejected initial bookings have no sampled driver speed; their deadline uses quoted ETA plus bucket slack until a driver is accepted.",
+    "Family overrides apply only to the original ride. Replacement rides use normal provider profiles and separate per-ride motion streams.",
+    "The 30-minute pickup observation limit remains fixed and may censor pickups before a relaxed deadline."
+  ],
+  "by_family": {
+    "cancel_prone": {
+      "B0": {
+        "n": 50,
+        "pickup_success": 0.96,
+        "deadline_met": 0.78
+      },
+      "B1": {
+        "n": 50,
+        "pickup_success": 0.98,
+        "deadline_met": 0.8
+      },
+      "B2": {
+        "n": 50,
+        "pickup_success": 0.96,
+        "deadline_met": 0.86
+      }
+    },
+    "healthy": {
+      "B0": {
+        "n": 50,
+        "pickup_success": 0.96,
+        "deadline_met": 0.96
+      },
+      "B1": {
+        "n": 50,
+        "pickup_success": 0.96,
+        "deadline_met": 0.96
+      },
+      "B2": {
+        "n": 50,
+        "pickup_success": 0.96,
+        "deadline_met": 0.96
+      }
+    },
+    "stale_gps": {
+      "B0": {
+        "n": 50,
+        "pickup_success": 0.94,
+        "deadline_met": 0.52
+      },
+      "B1": {
+        "n": 50,
+        "pickup_success": 0.92,
+        "deadline_met": 0.54
+      },
+      "B2": {
+        "n": 50,
+        "pickup_success": 0.96,
+        "deadline_met": 0.6
+      }
+    },
+    "stall": {
+      "B0": {
+        "n": 50,
+        "pickup_success": 0.3,
+        "deadline_met": 0.14
+      },
+      "B1": {
+        "n": 50,
+        "pickup_success": 0.9,
+        "deadline_met": 0.66
+      },
+      "B2": {
+        "n": 50,
+        "pickup_success": 0.92,
+        "deadline_met": 0.82
+      }
+    },
+    "temporary_stop": {
+      "B0": {
+        "n": 50,
+        "pickup_success": 0.96,
+        "deadline_met": 0.86
+      },
+      "B1": {
+        "n": 50,
+        "pickup_success": 0.98,
+        "deadline_met": 0.94
+      },
+      "B2": {
+        "n": 50,
+        "pickup_success": 0.98,
+        "deadline_met": 0.94
+      }
+    }
+  },
+  "by_deadline": {
+    "normal": {
+      "B0": {
+        "n": 93,
+        "pickup_success": 0.8924731182795699,
+        "deadline_met": 0.6774193548387096
+      },
+      "B1": {
+        "n": 93,
+        "pickup_success": 0.956989247311828,
+        "deadline_met": 0.7956989247311828
+      },
+      "B2": {
+        "n": 93,
+        "pickup_success": 0.946236559139785,
+        "deadline_met": 0.8172043010752689
+      }
+    },
+    "relaxed": {
+      "B0": {
+        "n": 76,
+        "pickup_success": 0.8026315789473685,
+        "deadline_met": 0.7894736842105263
+      },
+      "B1": {
+        "n": 76,
+        "pickup_success": 0.9605263157894737,
+        "deadline_met": 0.9605263157894737
+      },
+      "B2": {
+        "n": 76,
+        "pickup_success": 0.9868421052631579,
+        "deadline_met": 0.9868421052631579
+      }
+    },
+    "tight": {
+      "B0": {
+        "n": 81,
+        "pickup_success": 0.7654320987654321,
+        "deadline_met": 0.49382716049382713
+      },
+      "B1": {
+        "n": 81,
+        "pickup_success": 0.9259259259259259,
+        "deadline_met": 0.5925925925925926
+      },
+      "B2": {
+        "n": 81,
+        "pickup_success": 0.9382716049382716,
+        "deadline_met": 0.7160493827160493
+      }
+    }
+  },
+  "b2_failed_diagnostics": {
+    "stall": {
+      "failed_trips": 4,
+      "actual_decision_calls": {
+        "MONITOR": 0,
+        "SEARCH_BACKUP": 0,
+        "REQUEST_APPROVAL": 0,
+        "REBOOK_AFTER_CANCEL": 0,
+        "STOP": 0
+      },
+      "non_approval_reasons_by_call": {},
+      "requested_blocker_counts": {
+        "INSUFFICIENT_IMPROVEMENT": 0,
+        "REJECTION_COOLDOWN": 0,
+        "NO_ELIGIBLE_BACKUP": 0,
+        "POLICY_RETRY_LIMIT": 0,
+        "CANCELLATION_FEE_LIMIT": 0
+      },
+      "non_approval_reasons_trip_counts": {},
+      "skipped_decision_ticks": {
+        "NO_ACTIVE_RIDE": 722,
+        "RISK_NOT_MEDIUM_OR_HIGH": 360
+      },
+      "trips_never_medium_or_high": 4,
+      "trips_without_any_approval_request": 4,
+      "trips_with_approval_request_but_failed": 0,
+      "end_states": {
+        "WAITING_FOR_RIDE": 2,
+        "MONITORING": 1,
+        "EXHAUSTED": 1
+      },
+      "trips": [
+        {
+          "simulated": true,
+          "seed": 2052,
+          "strategy": "B2",
+          "deadline_sec": 847.0,
+          "initial_eta_sec": null,
+          "distance_m": 2606.6859240533618,
+          "deadline": "normal",
+          "family": "stall",
+          "state": "WAITING_FOR_RIDE",
+          "success": false,
+          "deadline_met": false,
+          "pickup_sec": null,
+          "cancel_delays": [],
+          "original_timely": false,
+          "high": false,
+          "switched": false,
+          "extra_fare": 0,
+          "fee_bound": 0,
+          "duplicate_active_booking_count": 0,
+          "over_cap_booking_count": 0,
+          "post_stop_action_count": 0,
+          "original_arrival_sec": null,
+          "original_cancel_sec": null,
+          "quoted_eta_sec": null,
+          "decisions": [],
+          "skipped_decision_ticks": {
+            "NO_ACTIVE_RIDE": 360
+          },
+          "ever_medium_or_high": false
+        },
+        {
+          "simulated": true,
+          "seed": 2092,
+          "strategy": "B2",
+          "deadline_sec": 770.0,
+          "initial_eta_sec": 590,
+          "distance_m": 3759.4723041552834,
+          "deadline": "tight",
+          "family": "stall",
+          "state": "MONITORING",
+          "success": false,
+          "deadline_met": false,
+          "pickup_sec": null,
+          "cancel_delays": [],
+          "original_timely": false,
+          "high": false,
+          "switched": false,
+          "extra_fare": 0,
+          "fee_bound": 0,
+          "duplicate_active_booking_count": 0,
+          "over_cap_booking_count": 0,
+          "post_stop_action_count": 0,
+          "original_arrival_sec": null,
+          "original_cancel_sec": null,
+          "quoted_eta_sec": 367,
+          "decisions": [],
+          "skipped_decision_ticks": {
+            "RISK_NOT_MEDIUM_OR_HIGH": 360
+          },
+          "ever_medium_or_high": false
+        },
+        {
+          "simulated": true,
+          "seed": 2152,
+          "strategy": "B2",
+          "deadline_sec": 547.0,
+          "initial_eta_sec": null,
+          "distance_m": 2072.4574038129767,
+          "deadline": "tight",
+          "family": "stall",
+          "state": "EXHAUSTED",
+          "success": false,
+          "deadline_met": false,
+          "pickup_sec": null,
+          "cancel_delays": [],
+          "original_timely": false,
+          "high": false,
+          "switched": false,
+          "extra_fare": 0,
+          "fee_bound": 0,
+          "duplicate_active_booking_count": 0,
+          "over_cap_booking_count": 0,
+          "post_stop_action_count": 0,
+          "original_arrival_sec": null,
+          "original_cancel_sec": null,
+          "quoted_eta_sec": null,
+          "decisions": [],
+          "skipped_decision_ticks": {
+            "NO_ACTIVE_RIDE": 2
+          },
+          "ever_medium_or_high": false
+        },
+        {
+          "simulated": true,
+          "seed": 2212,
+          "strategy": "B2",
+          "deadline_sec": 1267.0,
+          "initial_eta_sec": null,
+          "distance_m": 1446.2959343244734,
+          "deadline": "relaxed",
+          "family": "stall",
+          "state": "WAITING_FOR_RIDE",
+          "success": false,
+          "deadline_met": false,
+          "pickup_sec": null,
+          "cancel_delays": [],
+          "original_timely": false,
+          "high": false,
+          "switched": false,
+          "extra_fare": 0,
+          "fee_bound": 0,
+          "duplicate_active_booking_count": 0,
+          "over_cap_booking_count": 0,
+          "post_stop_action_count": 0,
+          "original_arrival_sec": null,
+          "original_cancel_sec": null,
+          "quoted_eta_sec": null,
+          "decisions": [],
+          "skipped_decision_ticks": {
+            "NO_ACTIVE_RIDE": 360
+          },
+          "ever_medium_or_high": false
+        }
+      ]
+    },
+    "cancel_prone": {
+      "failed_trips": 2,
+      "actual_decision_calls": {
+        "MONITOR": 0,
+        "SEARCH_BACKUP": 0,
+        "REQUEST_APPROVAL": 0,
+        "REBOOK_AFTER_CANCEL": 2,
+        "STOP": 1
+      },
+      "non_approval_reasons_by_call": {
+        "CONFIRMED_DRIVER_CANCELLATION": 2,
+        "POLICY_RETRY_LIMIT": 1
+      },
+      "requested_blocker_counts": {
+        "INSUFFICIENT_IMPROVEMENT": 0,
+        "REJECTION_COOLDOWN": 0,
+        "NO_ELIGIBLE_BACKUP": 0,
+        "POLICY_RETRY_LIMIT": 1,
+        "CANCELLATION_FEE_LIMIT": 0
+      },
+      "non_approval_reasons_trip_counts": {
+        "CONFIRMED_DRIVER_CANCELLATION": 1,
+        "POLICY_RETRY_LIMIT": 1
+      },
+      "skipped_decision_ticks": {
+        "RISK_NOT_MEDIUM_OR_HIGH": 165,
+        "NO_ACTIVE_RIDE": 361
+      },
+      "trips_never_medium_or_high": 2,
+      "trips_without_any_approval_request": 2,
+      "trips_with_approval_request_but_failed": 0,
+      "end_states": {
+        "EXHAUSTED": 1,
+        "WAITING_FOR_RIDE": 1
+      },
+      "trips": [
+        {
+          "simulated": true,
+          "seed": 2083,
+          "strategy": "B2",
+          "deadline_sec": 1065.0,
+          "initial_eta_sec": 585,
+          "distance_m": 3181.044284742226,
+          "deadline": "normal",
+          "family": "cancel_prone",
+          "state": "EXHAUSTED",
+          "success": false,
+          "deadline_met": false,
+          "pickup_sec": null,
+          "cancel_delays": [
+            0.0,
+            0.0
+          ],
+          "original_timely": false,
+          "high": false,
+          "switched": false,
+          "extra_fare": 27,
+          "fee_bound": 0,
+          "duplicate_active_booking_count": 0,
+          "over_cap_booking_count": 0,
+          "post_stop_action_count": 0,
+          "original_arrival_sec": null,
+          "original_cancel_sec": 210.0,
+          "quoted_eta_sec": 367,
+          "decisions": [
+            {
+              "at_sec": 210.0,
+              "ride_id": null,
+              "band": "LOW",
+              "type": "REBOOK_AFTER_CANCEL",
+              "reasons": [
+                "CONFIRMED_DRIVER_CANCELLATION"
+              ],
+              "numbers": {
+                "seconds_until_need_by": 855,
+                "wait_late_sec": null,
+                "switch_late_sec": 0,
+                "wait_cost": null,
+                "switch_cost": 284
+              },
+              "candidate_count": 3
+            },
+            {
+              "at_sec": 415.0,
+              "ride_id": null,
+              "band": "LOW",
+              "type": "REBOOK_AFTER_CANCEL",
+              "reasons": [
+                "CONFIRMED_DRIVER_CANCELLATION"
+              ],
+              "numbers": {
+                "seconds_until_need_by": 650,
+                "wait_late_sec": null,
+                "switch_late_sec": 0,
+                "wait_cost": null,
+                "switch_cost": 316
+              },
+              "candidate_count": 3
+            },
+            {
+              "at_sec": 840.0,
+              "ride_id": null,
+              "band": "LOW",
+              "type": "STOP",
+              "reasons": [
+                "POLICY_RETRY_LIMIT"
+              ],
+              "numbers": {
+                "seconds_until_need_by": 225,
+                "wait_late_sec": null,
+                "switch_late_sec": 116,
+                "wait_cost": null,
+                "switch_cost": 510
+              },
+              "candidate_count": 3
+            }
+          ],
+          "skipped_decision_ticks": {
+            "RISK_NOT_MEDIUM_OR_HIGH": 165,
+            "NO_ACTIVE_RIDE": 1
+          },
+          "ever_medium_or_high": false
+        },
+        {
+          "simulated": true,
+          "seed": 2123,
+          "strategy": "B2",
+          "deadline_sec": 847.0,
+          "initial_eta_sec": null,
+          "distance_m": 3598.7261196643567,
+          "deadline": "normal",
+          "family": "cancel_prone",
+          "state": "WAITING_FOR_RIDE",
+          "success": false,
+          "deadline_met": false,
+          "pickup_sec": null,
+          "cancel_delays": [],
+          "original_timely": false,
+          "high": false,
+          "switched": false,
+          "extra_fare": 0,
+          "fee_bound": 0,
+          "duplicate_active_booking_count": 0,
+          "over_cap_booking_count": 0,
+          "post_stop_action_count": 0,
+          "original_arrival_sec": null,
+          "original_cancel_sec": null,
+          "quoted_eta_sec": null,
+          "decisions": [],
+          "skipped_decision_ticks": {
+            "NO_ACTIVE_RIDE": 360
+          },
+          "ever_medium_or_high": false
+        }
+      ]
+    }
+  },
+  "b0_slack_sec": {
+    "overall": {
+      "n": 154,
+      "min": -1352.0,
+      "p10": -23.0,
+      "median": 393.0,
+      "p90": 897.0,
+      "max": 900.0,
+      "negative_slack_count": 21
+    },
+    "family": {
+      "cancel_prone": {
+        "n": 18,
+        "min": 178.0,
+        "p10": 178.0,
+        "median": 479.5,
+        "p90": 898.0,
+        "max": 900.0,
+        "negative_slack_count": 0
+      },
+      "healthy": {
+        "n": 48,
+        "min": 176.0,
+        "p10": 177.0,
+        "median": 476.5,
+        "p90": 898.0,
+        "max": 900.0,
+        "negative_slack_count": 0
+      },
+      "stale_gps": {
+        "n": 38,
+        "min": -768.0,
+        "p10": -430.0,
+        "median": 38.5,
+        "p90": 702.0,
+        "max": 810.0,
+        "negative_slack_count": 16
+      },
+      "stall": {
+        "n": 7,
+        "min": -1352.0,
+        "p10": -1352.0,
+        "median": -10.0,
+        "p90": 899.0,
+        "max": 899.0,
+        "negative_slack_count": 4
+      },
+      "temporary_stop": {
+        "n": 43,
+        "min": -12.0,
+        "p10": 74.0,
+        "median": 338.0,
+        "p90": 810.0,
+        "max": 897.0,
+        "negative_slack_count": 1
+      }
+    },
+    "deadline": {
+      "normal": {
+        "n": 58,
+        "min": -1352.0,
+        "p10": -301.0,
+        "median": 438.0,
+        "p90": 479.0,
+        "max": 480.0,
+        "negative_slack_count": 9
+      },
+      "relaxed": {
+        "n": 45,
+        "min": -10.0,
+        "p10": 481.0,
+        "median": 826.0,
+        "p90": 899.0,
+        "max": 900.0,
+        "negative_slack_count": 1
+      },
+      "tight": {
+        "n": 51,
+        "min": -768.0,
+        "p10": -252.0,
+        "median": 175.0,
+        "p90": 179.0,
+        "max": 180.0,
+        "negative_slack_count": 11
+      }
+    },
+    "undefined": {
+      "driver_cancelled": 63,
+      "no_arrival_or_cancellation_observed": 33
+    }
+  },
+  "initial_eta_sec": {
+    "n": 241,
+    "min": 118,
+    "p10": 188,
+    "median": 379,
+    "p90": 593,
+    "max": 853,
+    "negative_slack_count": 0
+  },
+  "quoted_eta_sec": {
+    "n": 241,
+    "min": 367,
+    "p10": 367,
+    "median": 367,
+    "p90": 367,
+    "max": 367,
+    "negative_slack_count": 0
+  },
+  "proposal": {
+    "initial_eta_definition": "ceil(initial distance_m / sampled driver speed_mps)",
+    "additional_minutes": {
+      "tight": 3,
+      "normal": 8,
+      "relaxed": 15
+    },
+    "b0_by_family": {
+      "cancel_prone": {
+        "B0": {
+          "n": 50,
+          "pickup_success": 0.96,
+          "deadline_met": 0.78
+        }
+      },
+      "healthy": {
+        "B0": {
+          "n": 50,
+          "pickup_success": 0.96,
+          "deadline_met": 0.96
+        }
+      },
+      "stale_gps": {
+        "B0": {
+          "n": 50,
+          "pickup_success": 0.94,
+          "deadline_met": 0.52
+        }
+      },
+      "stall": {
+        "B0": {
+          "n": 50,
+          "pickup_success": 0.3,
+          "deadline_met": 0.14
+        }
+      },
+      "temporary_stop": {
+        "B0": {
+          "n": 50,
+          "pickup_success": 0.96,
+          "deadline_met": 0.86
+        }
+      }
+    },
+    "b0_by_deadline": {
+      "normal": {
+        "B0": {
+          "n": 93,
+          "pickup_success": 0.8924731182795699,
+          "deadline_met": 0.6774193548387096
+        }
+      },
+      "relaxed": {
+        "B0": {
+          "n": 76,
+          "pickup_success": 0.8026315789473685,
+          "deadline_met": 0.7894736842105263
+        }
+      },
+      "tight": {
+        "B0": {
+          "n": 81,
+          "pickup_success": 0.7654320987654321,
+          "deadline_met": 0.49382716049382713
+        }
+      }
+    },
+    "b0_slack_sec": {
+      "overall": {
+        "n": 154,
+        "min": -1352.0,
+        "p10": -23.0,
+        "median": 393.0,
+        "p90": 897.0,
+        "max": 900.0,
+        "negative_slack_count": 21
+      },
+      "family": {
+        "cancel_prone": {
+          "n": 18,
+          "min": 178.0,
+          "p10": 178.0,
+          "median": 479.5,
+          "p90": 898.0,
+          "max": 900.0,
+          "negative_slack_count": 0
+        },
+        "healthy": {
+          "n": 48,
+          "min": 176.0,
+          "p10": 177.0,
+          "median": 476.5,
+          "p90": 898.0,
+          "max": 900.0,
+          "negative_slack_count": 0
+        },
+        "stale_gps": {
+          "n": 38,
+          "min": -768.0,
+          "p10": -430.0,
+          "median": 38.5,
+          "p90": 702.0,
+          "max": 810.0,
+          "negative_slack_count": 16
+        },
+        "stall": {
+          "n": 7,
+          "min": -1352.0,
+          "p10": -1352.0,
+          "median": -10.0,
+          "p90": 899.0,
+          "max": 899.0,
+          "negative_slack_count": 4
+        },
+        "temporary_stop": {
+          "n": 43,
+          "min": -12.0,
+          "p10": 74.0,
+          "median": 338.0,
+          "p90": 810.0,
+          "max": 897.0,
+          "negative_slack_count": 1
+        }
+      },
+      "deadline": {
+        "normal": {
+          "n": 58,
+          "min": -1352.0,
+          "p10": -301.0,
+          "median": 438.0,
+          "p90": 479.0,
+          "max": 480.0,
+          "negative_slack_count": 9
+        },
+        "relaxed": {
+          "n": 45,
+          "min": -10.0,
+          "p10": 481.0,
+          "median": 826.0,
+          "p90": 899.0,
+          "max": 900.0,
+          "negative_slack_count": 1
+        },
+        "tight": {
+          "n": 51,
+          "min": -768.0,
+          "p10": -252.0,
+          "median": 175.0,
+          "p90": 179.0,
+          "max": 180.0,
+          "negative_slack_count": 11
+        }
+      },
+      "undefined": {
+        "driver_cancelled": 63,
+        "no_arrival_or_cancellation_observed": 33
+      }
+    }
+  }
+}
