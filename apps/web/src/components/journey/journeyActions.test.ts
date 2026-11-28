@@ -1,9 +1,30 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { api } from '@/lib/api/client';
 
+vi.mock('@/lib/rider-id', () => ({ bookingRiderId: async () => 'test-rider' }));
+vi.mock('@/lib/recent-rides', () => ({ readRecentRides: () => ['journey_123456789abc'] }));
+
 afterEach(() => vi.unstubAllGlobals());
 
 describe('Versioned journey actions', () => {
+  it('uses the same rider header for journey reads, actions and scenario runs', async () => {
+    vi.stubGlobal('window', {});
+    const fetch = vi.fn<(url: string, options: RequestInit) => Promise<Response>>(async () => Response.json({}));
+    vi.stubGlobal('fetch', fetch);
+    await api.scenarioRun('S15');
+    await api.journey('journey-1');
+    await api.events('journey-1', 3, '"cursor"');
+    await api.tick('journey-1');
+    await api.setPlaybackSpeed('journey-1', 20);
+    await api.driverMessage('journey-1', 'Running late');
+    await api.locations();
+    const headers = fetch.mock.calls.map(([, options]) => new Headers(options.headers));
+    expect(headers.slice(0, 6).map(header => header.get('X-Ride-Rider'))).toEqual(Array(6).fill('test-rider'));
+    expect(headers[0].get('X-Ride-Recent')).toBe('journey_123456789abc');
+    expect(headers[2].get('If-None-Match')).toBe('"cursor"');
+    expect(headers[6].has('X-Ride-Rider')).toBe(false);
+  });
+
   it('sends the observed journey version and a distinct idempotency key for each action', async () => {
     const fetch = vi.fn<(url: string, options: RequestInit) => Promise<Response>>(async () => Response.json({}));
     vi.stubGlobal('fetch', fetch);

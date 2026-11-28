@@ -202,7 +202,8 @@ export default function JourneyPanel({ id }: { id: string }) {
           disabled={!!action || query.isError || playback.isPending} onClick={() => playback.mutate(1)}>Normal speed</button>
       </div>
       <p role="status" className="text-sm text-[#e4eaff]">
-        {playback.isPending ? 'Changing playback speed…' : playback.isError ? 'Couldn’t change playback speed. Try again.' :
+        {playback.isPending ? 'Changing playback speed…' : playback.isError ?
+          (playback.error instanceof ApiError && playback.error.code === 'PLAYBACK_CATCHING_UP' ? playback.error.message : 'Couldn’t change playback speed. Try again.') :
           speed ? `${boarded ? 'Trip' : 'Pickup'} running at ${speed}×.` : 'Speeds up pickup. Confirm boarding when you’re in.'}
       </p>
     </section>
