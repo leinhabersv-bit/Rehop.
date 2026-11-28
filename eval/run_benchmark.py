@@ -62,11 +62,28 @@ def benchmark(trips, seed, split, delay):
             s: risk_quality([o for r in groups[s] for o in r["risk_observations"]])
             for s in ("B1", "B2")
         }
+        breakdowns = {}
+        for dimension in ("family", "deadline"):
+            breakdowns[dimension] = {
+                value: {
+                    strategy: {
+                        "trips": len(subset),
+                        "pickup_success_rate": sum(r["success"] for r in subset)
+                        / len(subset),
+                        "deadline_met_rate": sum(r["deadline_met"] for r in subset)
+                        / len(subset),
+                    }
+                    for strategy, group in groups.items()
+                    if (subset := [r for r in group if r[dimension] == value])
+                }
+                for value in sorted({r[dimension] for r in groups["B0"]})
+            }
         sections[name] = {
             "trips": len(groups["B0"]),
             "strategies": summary,
             "paired_differences_b2_minus": differences,
             "risk_quality": quality,
+            "breakdowns": breakdowns,
         }
     held = {
         s: [r for r in rows if r["strategy"] == s and r["seed"] >= cutoff]
@@ -106,6 +123,7 @@ def benchmark(trips, seed, split, delay):
         "trips": trips,
         "split": split,
         "assumptions": {
+            "calibration_provenance": "Thresholds were not tuned. Deadline calibration and original-ride-only family scope were decided using tuning seeds 2026–2275 only, before this held-out run.",
             "provider_profiles": {
                 provider.value: asdict(profile)
                 for provider, profile in PROFILES.items()
@@ -255,6 +273,20 @@ def write_outputs(result, directory):
             f"({success_ci[0]:.1%}–{success_ci[1]:.1%}) | "
             f"{groups[strategy]['deadline_met_rate']:.1%} ({deadline_ci[0]:.1%}–{deadline_ci[1]:.1%}) |\n"
         )
+    text += "\nThresholds were not tuned. Calibration was decided on tuning seeds 2026–2275 only. Headline tables use held-out seeds 2276–2525 only.\n"
+    for dimension, title in (("family", "family"), ("deadline", "deadline bucket")):
+        text += f"\n## Simulated held-out results by {title}\n\n"
+        text += "| Group | Trips per strategy | B0 success / deadline | B1 success / deadline | B2 success / deadline |\n|---|---:|---|---|---|\n"
+        for value, strategies in held["breakdowns"][dimension].items():
+            cells = [
+                f"{strategies[s]['pickup_success_rate']:.1%} / {strategies[s]['deadline_met_rate']:.1%}"
+                for s in STRATEGIES
+            ]
+            text += (
+                f"| {value} | {strategies['B0']['trips']} | "
+                + " | ".join(cells)
+                + " |\n"
+            )
     text += "\n## Simulated detailed metrics\n\n| Simulated metric | B0 | B1 | B2 |\n|---|---|---|---|\n"
     for metric in groups["B0"]:
         text += (
