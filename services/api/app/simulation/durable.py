@@ -21,7 +21,7 @@ from app.schemas.domain import (
 )
 from app.schemas.enums import JourneyState, Provider, RiskBand
 from app.schemas.requests import JourneyCreate, Location, PlaybackSpeed, RecoveryPolicy
-from app.simulation.clock import catch_up, tracking
+from app.simulation.clock import TICK, catch_up, tracking
 from app.simulation.engine import Command, Session, store
 from app.simulation.providers import ProviderState, ScenarioOverrides
 from app.simulation.scenarios import script_for
@@ -34,6 +34,7 @@ local_booking_slots: dict[str, str] = {}
 
 
 class StoredSession(BaseModel):
+    owner_rider_id: str | None = None
     id: str
     pickup: Location
     dropoff: Location
@@ -118,6 +119,9 @@ def advance(session: Session, last_tick: datetime | None, now: datetime) -> date
 @contextmanager
 def journey_clock(session: Session, last_tick: datetime | None, now: datetime):
     session.last_tick = catch_up(session, last_tick, now)
+    session._clock_backlogged = (
+        session.last_tick is not None and now - session.last_tick >= TICK / session.speed
+    )
     try:
         yield
     finally:
@@ -203,10 +207,22 @@ def check_booking_slot(journey_id: str, candidates: list[Session | StoredSession
 
 
 @contextmanager
-def open_ride(journey_id: str, *, rider_id: str | None = None, recent_ids: tuple[str, ...] = ()):
+def open_ride(
+    journey_id: str,
+    *,
+    required_owner: str | None = None,
+    rider_id: str | None = None,
+    recent_ids: tuple[str, ...] = (),
+):
     if not HOSTED:
         with store.lock:
             session = store.get(journey_id)
+            if required_owner is not None and session.owner_rider_id != required_owner:
+                raise SimulationError(
+                    "JOURNEY_NOT_OWNED",
+                    "Journey belongs to a different rider or has no recorded rider.",
+                    status=403,
+                )
             if rider_id is None:
                 with journey_clock(session, session.last_tick, clock_now()):
                     yield session
@@ -251,6 +267,12 @@ def open_ride(journey_id: str, *, rider_id: str | None = None, recent_ids: tuple
 
         payload, old_tick = row
         session = StoredSession.model_validate(payload).restore(PostgresIdempotencyStore(connection))
+        if required_owner is not None and session.owner_rider_id != required_owner:
+            raise SimulationError(
+                "JOURNEY_NOT_OWNED",
+                "Journey belongs to a different rider or has no recorded rider.",
+                status=403,
+            )
         if rider_id is not None:
             session._booking_guard = lambda: check_booking_slot(journey_id, candidates)
         with journey_clock(session, old_tick, clock_now()):

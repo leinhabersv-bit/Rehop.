@@ -11,7 +11,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from starlette.concurrency import run_in_threadpool
 
-from app.routes.journeys import router
+from app.routes.journeys import router, static_router
 from app.schemas.errors import ErrorEnvelope, ErrorPayload, SimulationError
 from app.simulation.durable import HOSTED, clock_now, journey_clock, open_ride, tracking
 from app.simulation.engine import store
@@ -61,6 +61,7 @@ app.add_middleware(
     allow_headers=["*"],
     expose_headers=["ETag"],
 )
+app.include_router(static_router)
 app.include_router(router)
 
 public_api = {
@@ -148,3 +149,28 @@ async def journey_stream(websocket: WebSocket, journey_id: str):
         return
     except SimulationError:
         await websocket.close(code=4404)
+
+
+# Domain failures may also be replayed from stored idempotency responses.
+app.openapi()["x-simulation-errors"] = {
+    "ACTIVE_RIDE_EXISTS": 409,
+    "BOOKING_FAILED": 409,
+    "BOOKING_UNCONFIRMED": 409,
+    "CANCEL_UNCONFIRMED": 409,
+    "DESTINATION_PLAYBACK_UNAVAILABLE": 409,
+    "IDEMPOTENCY_KEY_REUSED": 409,
+    "INVALID_INJECTION": 422,
+    "INVALID_PICKUP_DEADLINE": 422,
+    "INVALID_STATE": 409,
+    "JOURNEY_NOT_FOUND": 404,
+    "JOURNEY_NOT_OWNED": 403,
+    "PLAYBACK_CATCHING_UP": 409,
+    "POLICY_FARE_LIMIT": 409,
+    "QUOTE_EXPIRED": 409,
+    "QUOTE_NOT_FOUND": 409,
+    "RIDER_REQUIRED": 428,
+    "SCENARIO_NOT_FOUND": 404,
+    "SCENARIO_NOT_STARTED": 404,
+    "STALE_JOURNEY_VERSION": 409,
+    "STORAGE_UNAVAILABLE": 503,
+}

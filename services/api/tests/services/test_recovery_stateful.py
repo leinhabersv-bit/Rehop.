@@ -60,6 +60,7 @@ class RecoveryMachine(RuleBasedStateMachine):
             self.service._arrive(self.j)
         self.j.confirm_pickup("board")
 
+    @precondition(lambda self: self.j.state not in TERMINAL_JOURNEY_STATES)
     @rule(cancel=st.booleans(), result=st.sampled_from([OpStatus.UNKNOWN, OpStatus.FAILED]))
     def force(self, cancel, result):
         j = self.j

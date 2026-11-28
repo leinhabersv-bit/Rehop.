@@ -3,6 +3,7 @@
 import json
 from collections import Counter
 from pathlib import Path
+from uuid import uuid4
 
 import pytest
 from fastapi.testclient import TestClient
@@ -82,7 +83,7 @@ def run_http(client, scenario, seed=2026):
 
 @pytest.mark.parametrize("scenario", [f"S{i:02}" for i in range(1, 18)])
 def test_scenario_over_http(scenario):
-    with TestClient(app) as client:
+    with TestClient(app, headers={"X-Ride-Rider": str(uuid4())}) as client:
         state, events, _ = run_http(client, scenario)
     types = [e["type"] for e in events]
     expected = {
@@ -127,7 +128,7 @@ def test_scenario_over_http(scenario):
 
 
 def test_s03_websocket_matches_polled_events():
-    with TestClient(app) as client:
+    with TestClient(app, headers={"X-Ride-Rider": str(uuid4())}) as client:
         state, events, _ = run_http(client, "S03")
         with client.websocket_connect(f"/ws/journeys/{state['id']}?since_seq=0") as socket:
             assert [socket.receive_json() for _ in events] == events
@@ -144,8 +145,9 @@ def test_random_trip_smoke(record_property, monkeypatch):
     monkeypatch.setattr("app.simulation.durable.clock_now", lambda: now)
     monkeypatch.setattr("app.main.clock_now", lambda: now)
     counts = Counter()
-    with TestClient(app) as client:
+    with TestClient(app, headers={"X-Ride-Rider": str(uuid4())}) as client:
         for seed in range(1, 201):
+            client.headers["X-Ride-Rider"] = str(uuid4())
             state = client.post(f"/api/v1/scenarios/RANDOM/run?seed={seed}").json()
             base = f"/api/v1/journeys/{state['id']}"
             result = client.post(
@@ -193,7 +195,7 @@ def test_random_trip_smoke(record_property, monkeypatch):
 @pytest.mark.parametrize("cancelled", [False, True])
 def test_http_rejection_keeps_only_a_confirmed_original(cancelled, monkeypatch):
     monkeypatch.setenv("SIM_DEV_ENDPOINTS", "1")
-    with TestClient(app) as client:
+    with TestClient(app, headers={"X-Ride-Rider": str(uuid4())}) as client:
         if cancelled:
             locations = client.get("/api/v1/locations").json()["locations"]
             state = client.post(

@@ -63,13 +63,26 @@ class JourneyService:
         recent_ids: tuple[str, ...] = (),
     ) -> JourneySnapshot:
         with self._open_session(journey_id, session, rider_id=rider_id, recent_ids=recent_ids) as journey:
-            result = self._idempotent(
-                journey,
-                "book",
-                key,
-                {"quote_id": quote_id, "expected_version": expected_version},
-                lambda: self._book_primary(journey, quote_id, expected_version),
-            )
+            if rider_id and journey.owner_rider_id and rider_id != journey.owner_rider_id:
+                raise SimulationError(
+                    "JOURNEY_NOT_OWNED", "Journey belongs to a different rider.", status=403
+                )
+            before_booking = journey.last_seq()
+            try:
+                result = self._idempotent(
+                    journey,
+                    "book",
+                    key,
+                    {"quote_id": quote_id, "expected_version": expected_version},
+                    lambda: self._book_primary(journey, quote_id, expected_version),
+                )
+            finally:
+                if (
+                    rider_id
+                    and journey.last_seq() > before_booking
+                    and (journey.ride or journey.booking_uncertain)
+                ):
+                    journey.owner_rider_id = rider_id
             check_invariants(journey.snapshot())
             return result
 
@@ -143,8 +156,15 @@ class JourneyService:
             check_invariants(journey.snapshot())
             return result
 
-    def play(self, journey_id: str, speed: PlaybackSpeed) -> PlaybackState:
-        with open_ride(journey_id) as journey:
+    @staticmethod
+    def _require_clock_current(journey: Session) -> None:
+        if journey._clock_backlogged:
+            raise SimulationError(
+                "PLAYBACK_CATCHING_UP", "Playback is catching up. Retry the control.", retryable=True
+            )
+
+    def play(self, journey_id: str, speed: PlaybackSpeed, *, rider_id: str) -> PlaybackState:
+        with open_ride(journey_id, required_owner=rider_id) as journey:
             if journey.state == JourneyState.PICKUP_CONFIRMED:
                 start = journey.destination_started_at or journey.boarded_at
                 end = journey.arrives_at
@@ -161,18 +181,20 @@ class JourneyService:
                 journey.destination_speed = speed
                 return PlaybackState(playing=True, speed=speed)
             if not journey.playing or journey.speed != speed:
+                self._require_clock_current(journey)
                 journey.last_tick = None
             journey.playing = True
             journey.speed = speed
             return PlaybackState(playing=journey.playing, speed=journey.speed)
 
-    def pause(self, journey_id: str) -> PlaybackState:
-        with open_ride(journey_id) as journey:
+    def pause(self, journey_id: str, *, rider_id: str) -> PlaybackState:
+        with open_ride(journey_id, required_owner=rider_id) as journey:
+            self._require_clock_current(journey)
             journey.playing = False
             return PlaybackState(playing=journey.playing, speed=journey.speed)
 
-    def inject(self, journey_id: str, request: InjectRequest) -> JourneySnapshot:
-        with open_ride(journey_id) as journey:
+    def inject(self, journey_id: str, request: InjectRequest, *, rider_id: str) -> JourneySnapshot:
+        with open_ride(journey_id, required_owner=rider_id) as journey:
             try:
                 self._apply_injection(journey, request)
             except ValidationError as error:
@@ -182,6 +204,9 @@ class JourneyService:
             return self._checked_snapshot(journey)
 
     def _apply_injection(self, journey: Session, request: InjectRequest) -> None:
+        if journey.state in STOPPED:
+            raise SimulationError("INVALID_STATE", "A terminal journey cannot accept simulation injections.")
+        previous_version = journey.version
         params = request.params
         match request.kind:
             case "FORCE_MODE":
@@ -237,6 +262,9 @@ class JourneyService:
                     params.get("minutes")
                 )
                 journey.need_by = journey.clock + timedelta(minutes=minutes)
+
+        if journey.version == previous_version:
+            journey.version += 1
 
     @staticmethod
     def _require_en_route(journey: Session) -> None:

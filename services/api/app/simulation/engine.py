@@ -120,6 +120,7 @@ class Session:
         self.explained_bands: set[RiskBand] = set()
         self.cancellation_fee_notice: FeeNotice | None = None
         self.scenario = scenario
+        self.owner_rider_id: str | None = None
         self.seed = seed
         self.clock = BASE_TIME
         self.playing = not self.deterministic and script_for(scenario).auto_track

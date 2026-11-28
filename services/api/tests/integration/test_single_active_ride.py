@@ -118,6 +118,7 @@ def test_boarded_ride_keeps_the_booking_slot_until_destination(monkeypatch):
         assert route_requests == [(LOCATIONS[0], LOCATIONS[1])]
         assert client.get(endpoint).json()["arrives_at"] == boarded["arrives_at"]
 
+        client.headers["X-Ride-Rider"] = rider
         boarded_at = datetime.fromisoformat(boarded["boarded_at"])
         assert boarded["destination_speed"] == 20
         changed_at = boarded_at + timedelta(seconds=15)

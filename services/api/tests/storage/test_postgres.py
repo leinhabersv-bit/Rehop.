@@ -217,9 +217,10 @@ def test_hosted_playback_advances_on_requests_and_persists_pause(hosted_database
 
     now = datetime(2026, 11, 25, tzinfo=UTC)
     monkeypatch.setattr(durable, "clock_now", lambda: now)
-    client = TestClient(app)
+    rider = str(uuid4())
+    client = TestClient(app, headers={"X-Ride-Rider": rider})
     session = durable.create_ride(JourneyCreate(pickup=LOCATIONS[0], dropoff=LOCATIONS[1]), scenario="S03")
-    service.book(session.id, session.quotes[0].quote_id, "book")
+    service.book(session.id, session.quotes[0].quote_id, "book", rider_id=rider)
     url = f"/api/v1/journeys/{session.id}"
     client.post(f"{url}/play", json={"speed": 20}).raise_for_status()
     now += timedelta(milliseconds=550)
