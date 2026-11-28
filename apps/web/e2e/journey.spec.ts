@@ -434,16 +434,31 @@ test('cancelling an active ride restores the normal navigation', async ({ page }
   await expect(page.getByRole('button', { name: 'Review trip details' })).toBeVisible();
 });
 
-test('a declined booking ends the loading screen and offers fresh trip estimates', async ({ page }) => {
+for (const width of [390, 1366]) {
+test(`catch-up and a declined booking keep the rider informed at ${width}px`, async ({ page }) => {
+  await page.setViewportSize({ width, height: 900 });
   const id = await prepareManualBooking(page);
-  await page.route(`**/journeys/${id}/book`, (route) => route.fulfill({
-    status: 409, json: { error: { code: 'BOOKING_FAILED', message: 'Provider refused the booking.' } },
-  }));
+  const riderIds: string[] = [];
+  const keys: string[] = [];
+  await page.route(`**/journeys/${id}/book`, (route) => {
+    riderIds.push(route.request().headers()['x-ride-rider']);
+    keys.push(route.request().postDataJSON().idempotency_key);
+    return route.fulfill({ status: 409, json: { error: {
+      code: keys.length === 1 ? 'PLAYBACK_CATCHING_UP' : 'BOOKING_FAILED',
+      message: 'Provider response.',
+    } } });
+  });
   await bookRecommended(page);
-  await expect(page.getByRole('region', { name: 'Recommended ride' }).getByRole('alert'))
-    .toContainText('Review the trip to get fresh estimates.');
+  const alert = page.getByRole('region', { name: 'Recommended ride' }).getByRole('alert');
+  await expect(alert).toContainText('Ride playback is catching up.');
+  await page.getByRole('button', { name: 'Retry original request' }).click();
+  await expect(alert).toContainText('Provider couldn’t confirm this ride. Try another option.');
+  expect(riderIds[0]).toMatch(/^[0-9a-f-]{36}$/);
+  expect(riderIds).toEqual([riderIds[0], riderIds[0]]);
+  expect(keys).toEqual([keys[0], keys[0]]);
   await expect(page.getByRole('dialog', { name: 'Booking progress' })).toHaveCount(0);
   await page.getByRole('button', { name: 'Review trip details' }).click();
   await expect(page).toHaveURL(`${web}/book?edit=${id}`);
   await expect(page.getByRole('button', { name: 'Find my ride' })).toBeVisible();
 });
+}

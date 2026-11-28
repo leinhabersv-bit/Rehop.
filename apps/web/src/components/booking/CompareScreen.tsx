@@ -145,11 +145,13 @@ export function CompareScreen() {
       const ambiguous = !(err instanceof ApiError) || !err.status || err.status === 408 || err.status >= 500;
       const providerUncertain = request.providerUncertain ||
         (err instanceof ApiError && err.code === 'BOOKING_UNCONFIRMED');
-      setRetryReady(false);
-      setPendingAttempt(ambiguous || providerUncertain ? { ...request, providerUncertain } : null);
+      const catchingUp = err instanceof ApiError && err.code === 'PLAYBACK_CATCHING_UP';
+      setRetryReady(catchingUp);
+      setPendingAttempt(ambiguous || providerUncertain || catchingUp ? { ...request, providerUncertain } : null);
       const invalidQuote = err instanceof ApiError && ['BOOKING_FAILED', 'QUOTE_EXPIRED', 'QUOTE_NOT_FOUND'].includes(err.code);
       setRefreshQuotes(invalidQuote);
-      setBookingError(invalidQuote ? 'This offer could not be confirmed. Review the trip to get fresh estimates.'
+      setBookingError(err instanceof ApiError && err.code === 'BOOKING_FAILED' ? 'Provider couldn’t confirm this ride. Try another option.'
+        : invalidQuote ? 'This offer could not be confirmed. Review the trip to get fresh estimates.'
         : ambiguous || providerUncertain
         ? 'The booking outcome is unknown. Check status before continuing.'
         : err.message);
