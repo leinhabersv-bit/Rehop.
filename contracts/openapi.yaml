@@ -1105,7 +1105,8 @@ paths:
           description: Successful Response
           content:
             application/json:
-              schema: {}
+              schema:
+                $ref: '#/components/schemas/HealthStatus'
 components:
   schemas:
     ActionRequest:
@@ -1211,6 +1212,35 @@ components:
           title: Detail
       type: object
       title: HTTPValidationError
+    HealthStatus:
+      properties:
+        status:
+          type: string
+          title: Status
+        version:
+          type: string
+          title: Version
+        git_commit:
+          type: string
+          title: Git Commit
+        store_type:
+          type: string
+          title: Store Type
+        llm_mode:
+          type: string
+          title: Llm Mode
+        simulation_only:
+          type: boolean
+          title: Simulation Only
+      type: object
+      required:
+      - status
+      - version
+      - git_commit
+      - store_type
+      - llm_mode
+      - simulation_only
+      title: HealthStatus
     InjectRequest:
       properties:
         kind:
