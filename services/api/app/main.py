@@ -9,6 +9,7 @@ from contextlib import asynccontextmanager, suppress
 from fastapi import FastAPI, Request, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
+from pydantic import BaseModel
 from starlette.concurrency import run_in_threadpool
 
 from app.routes.journeys import router, static_router
@@ -111,9 +112,25 @@ async def simulation_error_handler(request: Request, exc: SimulationError):
     )
 
 
-@app.get("/health")
+class HealthStatus(BaseModel):
+    status: str
+    version: str
+    git_commit: str
+    store_type: str
+    llm_mode: str
+    simulation_only: bool
+
+
+@app.get("/health", response_model=HealthStatus)
 def health():
-    return {"status": "ok", "version": "0.1.0", "simulation_only": True}
+    return HealthStatus(
+        status="ok",
+        version=app.version,
+        git_commit=os.getenv("GIT_SHA", "dev"),
+        store_type="postgres" if HOSTED else "memory",
+        llm_mode="llm" if os.getenv("LLM_API_KEY") or os.getenv("OPENAI_API_KEY") else "rule_fallback",
+        simulation_only=True,
+    )
 
 
 @app.websocket("/ws/journeys/{journey_id}")
