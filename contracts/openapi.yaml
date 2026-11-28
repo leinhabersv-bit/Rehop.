@@ -5,6 +5,18 @@ info:
   description: Synthetic cab-provider simulation for a hackathon. No real bookings.
   version: 0.1.0
 paths:
+  /api/v1/locations:
+    get:
+      tags:
+      - RideRescue simulation
+      summary: Locations
+      operationId: locations_api_v1_locations_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
   /api/v1/intent/parse:
     post:
       tags:
@@ -111,48 +123,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorEnvelope'
-  /api/v1/locations:
-    get:
-      tags:
-      - RideRescue simulation
-      summary: Locations
-      operationId: locations_api_v1_locations_get
-      responses:
-        '200':
-          description: Successful Response
-          content:
-            application/json:
-              schema: {}
-        '409':
-          description: Journey state, version, booking slot or policy conflicts with
-            this action.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorEnvelope'
-        '422':
-          description: Invalid request or simulation parameters.
-          content:
-            application/json:
-              schema:
-                anyOf:
-                - $ref: '#/components/schemas/ErrorEnvelope'
-                - $ref: '#/components/schemas/HTTPValidationError'
-                title: Response 422 Locations Api V1 Locations Get
-        '404':
-          description: Journey or development route unavailable.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorEnvelope'
-        '503':
-          description: Hosted storage unavailable.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorEnvelope'
-          x-error-codes:
-          - STORAGE_UNAVAILABLE
   /api/v1/quotes:
     post:
       tags:
@@ -392,6 +362,14 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorEnvelope'
+        '403':
+          x-error-codes:
+          - JOURNEY_NOT_OWNED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Forbidden
         '428':
           description: Rider header required in hosted mode.
           x-error-codes:
@@ -491,6 +469,15 @@ paths:
         schema:
           type: string
           title: Journey Id
+      - name: x-ride-rider
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          title: X-Ride-Rider
       requestBody:
         required: true
         content:
@@ -505,9 +492,11 @@ paths:
               schema:
                 $ref: '#/components/schemas/PlaybackState'
         '409':
-          description: Destination playback unavailable.
+          description: Destination playback unavailable or pickup playback catching
+            up.
           x-error-codes:
           - DESTINATION_PLAYBACK_UNAVAILABLE
+          - PLAYBACK_CATCHING_UP
           content:
             application/json:
               schema:
@@ -535,6 +524,22 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorEnvelope'
+        '403':
+          x-error-codes:
+          - JOURNEY_NOT_OWNED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Forbidden
+        '428':
+          x-error-codes:
+          - RIDER_REQUIRED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Precondition Required
   /api/v1/journeys/{journey_id}/pause:
     post:
       tags:
@@ -548,6 +553,15 @@ paths:
         schema:
           type: string
           title: Journey Id
+      - name: x-ride-rider
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          title: X-Ride-Rider
       responses:
         '200':
           description: Successful Response
@@ -556,12 +570,13 @@ paths:
               schema:
                 $ref: '#/components/schemas/PlaybackState'
         '409':
-          description: Journey state, version, booking slot or policy conflicts with
-            this action.
+          x-error-codes:
+          - PLAYBACK_CATCHING_UP
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorEnvelope'
+          description: Conflict
         '422':
           description: Invalid request or simulation parameters.
           content:
@@ -585,6 +600,22 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorEnvelope'
+        '403':
+          x-error-codes:
+          - JOURNEY_NOT_OWNED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Forbidden
+        '428':
+          x-error-codes:
+          - RIDER_REQUIRED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Precondition Required
   /api/v1/sim/journeys/{journey_id}/inject:
     post:
       tags:
@@ -598,6 +629,15 @@ paths:
         schema:
           type: string
           title: Journey Id
+      - name: x-ride-rider
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          title: X-Ride-Rider
       requestBody:
         required: true
         content:
@@ -643,6 +683,22 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorEnvelope'
+        '403':
+          x-error-codes:
+          - JOURNEY_NOT_OWNED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Forbidden
+        '428':
+          x-error-codes:
+          - RIDER_REQUIRED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Precondition Required
   /api/v1/journeys/{journey_id}/rescue/approve:
     post:
       tags:
@@ -937,6 +993,15 @@ paths:
           type: integer
           default: 2026
           title: Seed
+      - name: x-ride-rider
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          title: X-Ride-Rider
       responses:
         '200':
           description: Successful Response
@@ -944,12 +1009,13 @@ paths:
             application/json:
               schema: {}
         '409':
-          description: Journey state, version, booking slot or policy conflicts with
-            this action.
+          x-error-codes:
+          - ACTIVE_RIDE_EXISTS
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorEnvelope'
+          description: Conflict
         '422':
           description: Invalid request or simulation parameters.
           content:
@@ -1337,3 +1403,24 @@ components:
       - msg
       - type
       title: ValidationError
+x-simulation-errors:
+  ACTIVE_RIDE_EXISTS: 409
+  BOOKING_FAILED: 409
+  BOOKING_UNCONFIRMED: 409
+  CANCEL_UNCONFIRMED: 409
+  DESTINATION_PLAYBACK_UNAVAILABLE: 409
+  IDEMPOTENCY_KEY_REUSED: 409
+  INVALID_INJECTION: 422
+  INVALID_PICKUP_DEADLINE: 422
+  INVALID_STATE: 409
+  JOURNEY_NOT_FOUND: 404
+  JOURNEY_NOT_OWNED: 403
+  PLAYBACK_CATCHING_UP: 409
+  POLICY_FARE_LIMIT: 409
+  QUOTE_EXPIRED: 409
+  QUOTE_NOT_FOUND: 409
+  RIDER_REQUIRED: 428
+  SCENARIO_NOT_FOUND: 404
+  SCENARIO_NOT_STARTED: 404
+  STALE_JOURNEY_VERSION: 409
+  STORAGE_UNAVAILABLE: 503

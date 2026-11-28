@@ -1,6 +1,7 @@
 from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime, timedelta
 from threading import Barrier
+from uuid import uuid4
 
 from fastapi.testclient import TestClient
 
@@ -12,7 +13,7 @@ from app.schemas.requests import JourneyCreate
 from app.simulation import durable
 from app.simulation.engine import LOCATIONS, SimulationStore
 
-client = TestClient(app)
+client = TestClient(app, headers={"X-Ride-Rider": str(uuid4())})
 START = datetime(2026, 11, 25, tzinfo=UTC)
 
 

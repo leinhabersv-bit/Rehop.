@@ -3,9 +3,9 @@ from __future__ import annotations
 import os
 import re
 from typing import Annotated, Literal
-from uuid import UUID
+from uuid import UUID, uuid4
 
-from fastapi import APIRouter, Header, Query, Response
+from fastapi import APIRouter, Depends, Header, Query, Response
 
 from app.intelligence.interface import DefaultIntelligence
 from app.schemas.domain import PlaybackState
@@ -46,6 +46,7 @@ ERROR_RESPONSES = {
         "x-error-codes": ["STORAGE_UNAVAILABLE"],
     },
 }
+static_router = APIRouter(prefix="/api/v1", tags=["RideRescue simulation"])
 router = APIRouter(responses=ERROR_RESPONSES, prefix="/api/v1", tags=["RideRescue simulation"])
 journey_service = JourneyService()
 intelligence = DefaultIntelligence()
@@ -58,6 +59,18 @@ IDEMPOTENCY_ERRORS = {
 }
 
 
+OWNER_ERRORS = {
+    403: {"model": ErrorEnvelope, "x-error-codes": ["JOURNEY_NOT_OWNED"]},
+    428: {"model": ErrorEnvelope, "x-error-codes": ["RIDER_REQUIRED"]},
+}
+
+
+def required_rider(x_ride_rider: Annotated[UUID | None, Header()] = None) -> str:
+    if x_ride_rider is None:
+        raise SimulationError("RIDER_REQUIRED", "Rider header required.", status=428)
+    return str(x_ride_rider)
+
+
 @router.post("/intent/parse")
 def parse_intent(req: ParseIntentRequest):
     return intelligence.parse_intent(req.text, LOCATIONS).model_dump(mode="json")
@@ -68,7 +81,7 @@ def driver_message(journey_id: str, req: DriverMessageRequest):
     return journey_service.driver_message(journey_id, req.text, req.idempotency_key).model_dump(mode="json")
 
 
-@router.get("/locations")
+@static_router.get("/locations")
 def locations():
     return {"locations": [location.model_dump(mode="json") for location in LOCATIONS], "is_simulated": True}
 
@@ -111,6 +124,7 @@ def get_journey(journey_id: str):
     "/journeys/{journey_id}/book",
     description="A browser can book another ride after its current pickup journey ends.",
     responses={
+        **OWNER_ERRORS,
         428: {
             "model": ErrorEnvelope,
             "description": "Rider header required in hosted mode.",
@@ -186,25 +200,32 @@ def events(
         "changes destination speed while preserving completed route progress."
     ),
     responses={
+        **OWNER_ERRORS,
         409: {
             "model": ErrorEnvelope,
-            "description": "Destination playback unavailable.",
-            "x-error-codes": ["DESTINATION_PLAYBACK_UNAVAILABLE"],
-        }
+            "description": "Destination playback unavailable or pickup playback catching up.",
+            "x-error-codes": ["DESTINATION_PLAYBACK_UNAVAILABLE", "PLAYBACK_CATCHING_UP"],
+        },
     },
 )
-def play(journey_id: str, req: PlayRequest) -> PlaybackState:
-    return journey_service.play(journey_id, req.speed)
+def play(
+    journey_id: str, req: PlayRequest, rider_id: Annotated[str, Depends(required_rider)]
+) -> PlaybackState:
+    return journey_service.play(journey_id, req.speed, rider_id=rider_id)
 
 
-@router.post("/journeys/{journey_id}/pause")
-def pause(journey_id: str) -> PlaybackState:
-    return journey_service.pause(journey_id)
+@router.post(
+    "/journeys/{journey_id}/pause",
+    responses={**OWNER_ERRORS, 409: {"model": ErrorEnvelope, "x-error-codes": ["PLAYBACK_CATCHING_UP"]}},
+)
+def pause(journey_id: str, rider_id: Annotated[str, Depends(required_rider)]) -> PlaybackState:
+    return journey_service.pause(journey_id, rider_id=rider_id)
 
 
 @router.post(
     "/sim/journeys/{journey_id}/inject",
     responses={
+        **OWNER_ERRORS,
         404: {
             "model": ErrorEnvelope,
             "description": "Simulation development endpoint disabled or journey missing.",
@@ -212,8 +233,8 @@ def pause(journey_id: str) -> PlaybackState:
         409: IDEMPOTENCY_ERRORS[409],
     },
 )
-def inject(journey_id: str, req: InjectRequest):
-    return journey_service.inject(journey_id, req).model_dump(mode="json")
+def inject(journey_id: str, req: InjectRequest, rider_id: Annotated[str, Depends(required_rider)]):
+    return journey_service.inject(journey_id, req, rider_id=rider_id).model_dump(mode="json")
 
 
 @router.post("/journeys/{journey_id}/rescue/approve", responses=IDEMPOTENCY_ERRORS)
@@ -263,8 +284,11 @@ def scenarios():
     return {"scenarios": [{"id": sid, "name": name} for sid, name in available.items()], "is_simulated": True}
 
 
-@router.post("/scenarios/{scenario_id}/run")
-def run_scenario(scenario_id: str, seed: int = 2026):
+@router.post(
+    "/scenarios/{scenario_id}/run",
+    responses={409: {"model": ErrorEnvelope, "x-error-codes": ["ACTIVE_RIDE_EXISTS"]}},
+)
+def run_scenario(scenario_id: str, seed: int = 2026, x_ride_rider: Annotated[UUID | None, Header()] = None):
     if scenario_id not in SCRIPTS:
         raise SimulationError("SCENARIO_NOT_FOUND", "Unknown simulator scenario.", status=404)
     with store.lock:
@@ -282,10 +306,16 @@ def run_scenario(scenario_id: str, seed: int = 2026):
             request.need_by = BASE_TIME + timedelta(minutes=injection.params["minutes"])
         journey = store.create(request, scenario=scenario_id, seed=seed, deterministic=True)
         # Only API-started demo runs can opt out of offline classification.
+        journey.owner_rider_id = str(x_ride_rider or uuid4())
         journey.demo_live_llm = os.getenv("DEMO_LIVE_LLM") == "1"
         if script.auto_book:
             primary = next(q for q in journey.quotes if q.provider == Provider.PROVIDER_A)
-            journey_service.book(journey.id, primary.quote_id, f"scenario_initial_{scenario_id}")
+            journey_service.book(
+                journey.id,
+                primary.quote_id,
+                f"scenario_initial_{scenario_id}",
+                rider_id=journey.owner_rider_id,
+            )
         store.last_scenario[scenario_id] = journey.id
         return journey.snapshot().model_dump(mode="json")
 
