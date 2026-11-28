@@ -13,10 +13,23 @@ export class ApiError extends Error {
 
 async function request(path: string, options?: RequestInit): Promise<Response> {
   const signal = options?.signal ?? AbortSignal.timeout(12_000);
+  const headers = new Headers(options?.headers);
+  headers.set('Content-Type', 'application/json');
+  const riderScoped = /^\/api\/v1\/(?:journeys(?:[/?]|$)|scenarios\/[^/]+\/run(?:\?|$))/.test(path);
+  if (riderScoped && typeof window !== 'undefined') {
+    try {
+      headers.set('X-Ride-Rider', await bookingRiderId());
+      if (path.endsWith('/book') || path.endsWith('/run')) {
+        headers.set('X-Ride-Recent', readRecentRides().filter(id => /^journey_[a-f0-9]{12}$/.test(id)).join(','));
+      }
+    } catch {
+      throw new ApiError('RIDER_STORAGE_UNAVAILABLE', 'Allow browser storage to use ride tracking and booking.', 400);
+    }
+  }
   try {
     return await fetch(`${API_BASE}${path}`, {
       ...options,
-      headers: { 'Content-Type': 'application/json', ...options?.headers },
+      headers,
       cache: 'no-store',
       signal,
     });
@@ -40,6 +53,9 @@ async function parseJson<T>(response: Response): Promise<T> {
   if (!response.ok) {
     const err = data as { error?: { code?: string; message?: string }; detail?: string | { msg?: string }[] };
     const code = err?.error?.code || `HTTP_${response.status}`;
+    if (response.status === 409 && code === 'PLAYBACK_CATCHING_UP') {
+      throw new ApiError(code, 'Ride playback is catching up. Please wait a moment and try again.', response.status);
+    }
     const message =
       err?.error?.message ||
       (typeof err?.detail === 'string'
@@ -99,18 +115,7 @@ export const api = {
     if (typeof expectedVersion === 'number') {
       payload.expected_version = expectedVersion;
     }
-    let headers: Record<string, string> | undefined;
-    if (typeof window !== 'undefined') {
-      try {
-        headers = {
-          'X-Ride-Rider': await bookingRiderId(),
-          'X-Ride-Recent': readRecentRides().filter((rideId) => /^journey_[a-f0-9]{12}$/.test(rideId)).join(','),
-        };
-      } catch {
-        throw new ApiError('RIDER_STORAGE_UNAVAILABLE', 'Allow browser storage to book a ride.', 400);
-      }
-    }
-    return json<Journey>(`/api/v1/journeys/${id}/book`, { method: 'POST', headers, body: JSON.stringify(payload) });
+    return post<Journey>(`/api/v1/journeys/${id}/book`, payload);
   },
   tick: (id: string, steps = 6) => post<Journey>(`/api/v1/journeys/${id}/tick`, { steps }),
   setPlaybackSpeed: (id: string, speed: 1 | 20) =>
