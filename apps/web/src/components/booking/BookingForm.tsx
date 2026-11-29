@@ -182,7 +182,7 @@ export function BookingForm({
         />
       )}
 
-      <form ref={form} tabIndex={-1} onSubmit={handleSubmit} className="ride-planner grid min-w-0 gap-3 rounded-[26px] border border-[#e0dceb] bg-[#fffdf8] p-3 max-sm:rounded-3xl max-sm:shadow-[0_8px_24px_#171b370a] sm:gap-4 sm:p-6 lg:grid-cols-[minmax(0,.9fr)_minmax(0,1.1fr)] lg:grid-rows-[auto_1fr] lg:items-start lg:gap-x-6">
+      <form ref={form} tabIndex={-1} onSubmit={handleSubmit} className="ride-planner grid min-w-0 gap-3 rounded-[26px] border border-[#e0dceb] bg-[#fffdf8] p-3 max-sm:rounded-3xl max-sm:shadow-[0_8px_24px_#171b370a] sm:gap-4 sm:p-6 lg:grid-cols-[minmax(0,.9fr)_minmax(0,1.1fr)] lg:items-start lg:gap-x-6">
         <section aria-labelledby="trip-route" className="grid min-w-0 gap-2">
           <h2 id="trip-route" className="text-lg font-extrabold">Trip route</h2>
           {loadingLocations && <p role="status" className="text-sm text-[#475673]">Loading pickup points…</p>}
@@ -202,6 +202,10 @@ export function BookingForm({
             }}
             availableLocations={availableLocations}
           />
+          <div className="flex flex-wrap gap-x-4 text-sm font-bold text-[#173ed7]">
+            <a href="#practice-scenarios" className="inline-flex min-h-11 items-center underline underline-offset-4">See practice scenarios</a>
+            <a href="#route-timing-preview" className="inline-flex min-h-11 items-center underline underline-offset-4 lg:hidden">See route and timing</a>
+          </div>
           <div data-help="fare-limit" className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[#d9dbe7] bg-[#f4f6ff] p-3">
             <div>
               <label htmlFor="max-fare" className="block text-sm font-extrabold text-[#171b37]">Max fare (₹)</label>
@@ -219,7 +223,7 @@ export function BookingForm({
               <span id="auto-rebook-detail" className="block text-xs leading-relaxed">If an eligible backup is available, RIDE &amp; SEEK books it and continues tracking. A delayed pickup still needs your approval to switch.</span>
             </span>
           </label>
-          <section aria-labelledby="try-scenario-title" className="grid gap-2 rounded-2xl border border-[#d3c9ef] bg-[#f0edff] p-3 text-[#171b37]">
+          <section id="practice-scenarios" aria-labelledby="try-scenario-title" className="grid scroll-mt-20 gap-2 rounded-2xl border border-[#d3c9ef] bg-[#f0edff] p-3 text-[#171b37]">
             <div data-help="scenario" className="grid gap-1">
               <h3 id="try-scenario-title" className="text-sm font-extrabold text-[#382b70]">Try a scenario</h3>
               {recommendedScenario && <button type="button" aria-pressed={scenarioId === recommendedScenario.id}
@@ -243,16 +247,15 @@ export function BookingForm({
               {selectedScenario ? selectedScenario.one_line_description : 'Choose a practice scenario to see how Ride & Seek handles pickup problems.'}
             </p>
           </section>
+          <div className="sticky bottom-[calc(var(--mobile-tab-space,0px)+0.5rem)] z-10 min-w-0 rounded-xl bg-[#fffdf8] py-1">
+            {validationError && <p role="alert" className="mb-2 px-2 text-sm font-semibold text-[#a42644]">{validationError}</p>}
+            <Button data-help="find-ride" type="submit" fullWidth size="lg" disabled={!locationData || !!parsedIntent || navigating || (scenarioId !== 'S01' && !selectedScenario)} loading={busy || navigating} loadingText="Finding rides…" rightIcon={<ArrowRight size={18} aria-hidden="true" />}>
+              Find my ride
+            </Button>
+          </div>
         </section>
 
-        <div className="min-w-0 lg:col-start-1 lg:row-start-2">
-          {validationError && <p role="alert" className="mb-2 px-2 text-sm font-semibold text-[#a42644]">{validationError}</p>}
-          <Button data-help="find-ride" type="submit" fullWidth size="lg" disabled={!locationData || !!parsedIntent || navigating || (scenarioId !== 'S01' && !selectedScenario)} loading={busy || navigating} loadingText="Finding rides…" rightIcon={<ArrowRight size={18} aria-hidden="true" />}>
-            Find my ride
-          </Button>
-        </div>
-
-        <div className="min-w-0 lg:col-start-2 lg:row-start-1 lg:row-span-2">
+        <div id="route-timing-preview" className="min-w-0 scroll-mt-20 lg:col-start-2 lg:row-start-1">
           {fromLoc && toLoc && !sameLocation ? <TripRoute pickup={fromLoc} dropoff={toLoc} /> : (
             <div className="flex items-center gap-3 rounded-2xl bg-[#edf1ff] p-4 text-[#354569] lg:min-h-60 lg:flex-col lg:justify-center lg:text-center">
               <Route size={24} className="shrink-0 text-[#173ed7]" aria-hidden="true" />

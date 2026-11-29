@@ -27,7 +27,7 @@ function TripSetup() {
         <p className="text-xs font-bold text-[#173ed7]">Step 1 of 2 · Trip details</p>
         <h1 className="text-3xl font-black tracking-tight max-sm:text-[2.125rem] max-sm:leading-[1.02] sm:text-5xl">Set up your trip</h1>
         <p className="text-sm leading-relaxed text-[#475673] sm:text-base">
-          Choose your pickup and destination to see your route and recommended ride.
+          Check your route, set your fare limit, and see how Ride &amp; Seek handles pickup problems.
         </p>
       </header>
       <BookingForm

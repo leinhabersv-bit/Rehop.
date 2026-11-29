@@ -267,6 +267,7 @@ export function CompareScreen() {
                   <Sparkles size={18} aria-hidden="true" /> Recommended ride
                 </h2>
                 <p className="mt-2 text-sm text-[#475673]"><strong className="text-[#171b37]">{providerName[recommended.provider]}</strong> · Lowest eligible fare within your ₹{journey.policy.max_total_fare_inr.toLocaleString('en-IN')} limit.</p>
+                {journey.quotes.length > 1 && <p className="mt-1 text-xs font-semibold text-[#475673]">Compared {journey.quotes.length} provider estimates.</p>}
                 <dl className="my-4 grid grid-cols-2 divide-x divide-[#6174a3] rounded-2xl bg-[#111a42] px-3 py-3 sm:px-5 sm:py-4">
                   <div className="min-w-0 pr-2">
                     <dt className="text-xs font-semibold text-[#e4eaff] sm:text-sm">Pickup in</dt>
