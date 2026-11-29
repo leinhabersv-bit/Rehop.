@@ -1,7 +1,7 @@
 import type { Location } from '@/types';
 
 export class GoogleMapsHttpError extends Error {
-  constructor(readonly status: number, readonly retryAfterMs: number) {
+  constructor(readonly status: number, readonly retryAfterMs: number, readonly dailyRouteQuota = false) {
     super('Google Maps request failed');
   }
 }
@@ -33,7 +33,11 @@ export async function googleRequest<T>(url: string, key: string, fields: string,
     });
     const retryAfter = response.headers.get('Retry-After') ?? '';
     const wait = /^\d+$/.test(retryAfter) ? Number(retryAfter) * 1000 : Date.parse(retryAfter) - Date.now();
-    throw new GoogleMapsHttpError(response.status, Number.isFinite(wait) && wait > 0 ? wait : 60_000);
+    const dailyRouteQuota = response.status === 429 && new URL(url).hostname === 'routes.googleapis.com' &&
+      details.some(detail => detail?.metadata?.quota_limit === 'ComputeRoutesRequestsPerDay');
+    const retryAfterMs = Number.isFinite(wait) && wait > 0 ? wait : 60_000;
+    throw new GoogleMapsHttpError(response.status, dailyRouteQuota ? Math.max(retryAfterMs, 5 * 60_000) : retryAfterMs,
+      dailyRouteQuota);
   }
   return response.json();
 }

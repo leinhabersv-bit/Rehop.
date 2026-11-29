@@ -7,7 +7,10 @@ afterEach(() => {
   vi.resetModules();
 });
 
-test('backs off Routes API on 429 and restores Google traffic after Retry-After', async () => {
+test.each([
+  ['RoutesPerMinute', 40_000, undefined],
+  ['ComputeRoutesRequestsPerDay', 300_000, 'google-daily-quota'],
+])('backs off %s and restores Google traffic after the retry window', async (quota, wait, reason) => {
   vi.stubEnv('GOOGLE_MAPS_SERVER_KEY', 'test-key');
   const clock = vi.spyOn(Date, 'now').mockReturnValue(100_000);
   const warning = vi.spyOn(console, 'warn').mockImplementation(() => {});
@@ -16,7 +19,7 @@ test('backs off Routes API on 429 and restores Google traffic after Retry-After'
     .mockResolvedValueOnce(Response.json({
       error: {
         status: 'RESOURCE_EXHAUSTED',
-        details: [{ reason: 'RATE_LIMIT_EXCEEDED', metadata: { quota_limit: 'RoutesPerDay', consumer: 'private-id' } }],
+        details: [{ reason: 'RATE_LIMIT_EXCEEDED', metadata: { quota_limit: quota, consumer: 'private-id' } }],
       },
     }, { status: 429, headers: { 'Retry-After': '40' } }))
     .mockResolvedValueOnce(Response.json({
@@ -40,16 +43,17 @@ test('backs off Routes API on 429 and restores Google traffic after Retry-After'
   const fallback = await (await request()).json();
   expect(fallback).toMatchObject({ distanceMeters: 21000, durationSeconds: 1300 });
   expect(fallback.provider).toBeUndefined();
+  expect(fallback.fallbackReason).toBe(reason);
   expect(warning).toHaveBeenCalledWith('Google Maps upstream request failed', {
     service: 'routes.googleapis.com', status: 429, codes: ['RESOURCE_EXHAUSTED', 'RATE_LIMIT_EXCEEDED'],
-    quota: { quota_limit: 'RoutesPerDay' },
+    quota: { quota_limit: quota },
   });
-  clock.mockReturnValue(139_999);
+  clock.mockReturnValue(100_000 + wait - 1);
   expect(await (await request()).json()).toEqual(fallback);
   expect(google).toHaveBeenCalledTimes(1);
   expect(osm).toHaveBeenCalledTimes(1);
 
-  clock.mockReturnValue(140_000);
+  clock.mockReturnValue(100_000 + wait);
   expect(await (await request()).json()).toMatchObject({
     provider: 'google', trafficAware: true, distanceMeters: 22000, durationSeconds: 1810, coordinates,
   });

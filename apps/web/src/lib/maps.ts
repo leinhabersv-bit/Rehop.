@@ -7,6 +7,7 @@ export interface DrivingRoute {
   calculatedAt: string;
   provider?: 'google';
   trafficAware?: boolean;
+  fallbackReason?: 'google-daily-quota';
   roadAccessMeters?: [number, number];
 }
 

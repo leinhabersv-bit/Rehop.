@@ -46,7 +46,7 @@ export function TripRoute({ pickup, dropoff, hideGoogleMap = false }: { pickup: 
   if (from === to) return null;
 
   const trafficUnavailable = showTraffic && route.data && route.data.provider !== 'google';
-  const result = trafficUnavailable ? undefined : route.data;
+  const result = route.data;
   const isGoogle = result?.provider === 'google';
   const hasInlineMap = (result?.coordinates.length ?? 0) >= 2;
   const Map = isGoogle ? GoogleDrivingMap : DrivingMap;
@@ -122,7 +122,9 @@ export function TripRoute({ pickup, dropoff, hideGoogleMap = false }: { pickup: 
             </>
           )}
           {route.isPending && <p role="status" className="text-sm text-[#475673]">Calculating drive time…</p>}
-          {trafficUnavailable && <p role="status" className="text-sm text-[#475673]">Google traffic is unavailable. The route map still has a driving estimate.</p>}
+          {route.data?.fallbackReason === 'google-daily-quota' ? (
+            <p role="status" className="text-sm text-[#475673]">Google live traffic is paused for today’s request limit. The road estimate uses typical speeds.</p>
+          ) : trafficUnavailable && <p role="status" className="text-sm text-[#475673]">Google traffic is unavailable. The route map still has a driving estimate.</p>}
           {route.isError && <p role="status" className="text-sm text-[#a42644]">{route.error.message}{' '}
             <button type="button" onClick={() => void route.refetch()} className="font-bold underline">Retry route</button>
           </p>}
