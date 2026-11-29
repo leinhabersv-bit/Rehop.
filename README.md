@@ -12,7 +12,7 @@ When a pickup stalls, RIDE & SEEK explains the risk, finds a backup, and asks be
 
 </div>
 
-> All rides, providers, fares and driver positions are simulated. Success means **pickup confirmed**. Some modules and contracts retain the original **RideRescue** name.
+> All rides, providers, fares and driver positions are simulated. Success means **pickup confirmed**. 
 
 ![A simulated pickup stalls, a backup is reviewed with a fee notice, and the rider approves the replacement.](docs/images/s03-rescue.gif)
 
