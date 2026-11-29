@@ -34,7 +34,7 @@ from app.schemas.enums import (
     RideState,
     RiskBand,
 )
-from app.schemas.requests import InjectRequest, JourneyCreate, Location, PlaybackSpeed
+from app.schemas.requests import InjectRequest, JourneyCreate, Location, PlaybackSpeed, PracticeRequest
 from app.services.recovery_executor import RecoveryExecutor
 from app.simulation.durable import clock_now, create_ride, open_ride
 from app.simulation.engine import Session, store
@@ -200,6 +200,48 @@ class JourneyService:
             self._require_clock_current(journey)
             journey.playing = False
             return PlaybackState(playing=journey.playing, speed=journey.speed)
+
+    def practice(self, journey_id: str, request: PracticeRequest, *, rider_id: str) -> JourneySnapshot:
+        with open_ride(journey_id, required_owner=rider_id) as journey:
+            return self._idempotent(
+                journey,
+                "practice",
+                request.idempotency_key,
+                {"action": request.action, "ride_id": request.ride_id},
+                lambda: self._apply_practice(journey, request),
+            )
+
+    def _apply_practice(self, journey: Session, request: PracticeRequest) -> JourneySnapshot:
+        # Movement changes the version on every tick. Match the rider's ride and phase under the lock.
+        if journey.ride is None or journey.ride.ride_id != request.ride_id:
+            raise SimulationError(
+                "STALE_JOURNEY_VERSION", "The active ride changed. Review the current ride."
+            )
+        if request.action == "dropoff":
+            if journey.state != JourneyState.PICKUP_CONFIRMED or journey.boarded_at is None:
+                raise SimulationError("INVALID_STATE", "Confirm boarding before skipping to drop-off.")
+            now = clock_now()
+            if journey.arrives_at is None or journey.arrives_at > now:
+                journey.arrives_at = now
+                journey.version += 1
+            return self._checked_snapshot(journey)
+
+        if journey.state != JourneyState.MONITORING:
+            raise SimulationError(
+                "INVALID_STATE", "Resolve the current pickup update before using practice controls."
+            )
+        self._require_en_route(journey)
+        if request.action == "pickup":
+            self._arrive(journey)
+        elif request.action == "driver_cancel":
+            self._apply_injection(journey, InjectRequest(kind="DRIVER_CANCEL", params={}))
+        else:
+            self._apply_injection(
+                journey,
+                InjectRequest(kind="FORCE_MODE", params={"mode": "STOPPED", "duration_ticks": 36}),
+            )
+            return self._tick_session(journey, 4)
+        return self._checked_snapshot(journey)
 
     def inject(self, journey_id: str, request: InjectRequest, *, rider_id: str) -> JourneySnapshot:
         with open_ride(journey_id, required_owner=rider_id) as journey:

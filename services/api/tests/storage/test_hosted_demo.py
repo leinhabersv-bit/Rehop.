@@ -181,3 +181,29 @@ def test_hosted_demo_owner_and_booking_slot(hosted_api):
     assert client.post(f"/api/v1/journeys/{second['id']}/play", json={"speed": 20}).status_code == 403
     client.headers.pop("X-Ride-Rider")
     assert create(client, "S13").status_code == 428
+
+
+def test_hosted_practice_is_ride_scoped_and_idempotent(hosted_api, monkeypatch):
+    client, _ = hosted_api
+    state = create(client, "S03").raise_for_status().json()
+    url = f"/api/v1/journeys/{state['id']}"
+    booked = (
+        client.post(
+            f"{url}/book", json={"quote_id": state["quotes"][0]["quote_id"], "idempotency_key": "initial"}
+        )
+        .raise_for_status()
+        .json()
+    )
+    body = {"action": "pickup", "ride_id": booked["active_ride_id"], "idempotency_key": "practice-pickup"}
+    practice = f"{url}/practice"
+    monkeypatch.setenv("DEMO_SCENARIOS", "0")
+    assert client.post(practice, json=body).status_code == 404
+    monkeypatch.setenv("DEMO_SCENARIOS", "1")
+    assert client.post(practice, json=body, headers={"X-Ride-Rider": str(uuid4())}).status_code == 403
+    assert client.post(practice, json={**body, "ride_id": "another-ride"}).status_code == 409
+    assert client.post(practice, json={**body, "action": "dropoff"}).status_code == 409
+    arrived = client.post(practice, json=body).raise_for_status().json()
+    assert arrived["active_ride"]["state"] == "DRIVER_ARRIVED"
+    assert client.post(practice, json=body).raise_for_status().json() == arrived
+    events = client.get(f"{url}/events").raise_for_status().json()["events"]
+    assert sum(e["type"] == "DRIVER_ARRIVED" for e in events) == 1

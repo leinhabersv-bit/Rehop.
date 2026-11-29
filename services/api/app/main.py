@@ -71,7 +71,7 @@ public_api = {
     ),
     "POST": re.compile(
         r"/api/v1/(?:intent/parse|journeys(?:/journey_[a-f0-9]{12}/"
-        r"(?:book|cancel|rescue/approve|pickup/confirm|driver-message|play|pause))?"
+        r"(?:book|cancel|rescue/approve|pickup/confirm|driver-message|play|pause|practice))?"
         r"|sim/journeys/journey_[a-f0-9]{12}/inject)"
     ),
 }

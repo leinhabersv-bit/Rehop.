@@ -21,6 +21,7 @@ from app.schemas.requests import (
     JourneyCreate,
     ParseIntentRequest,
     PlayRequest,
+    PracticeRequest,
     QuoteRequest,
     RecoveryPolicy,
     TickRequest,
@@ -333,6 +334,17 @@ def confirm_pickup(journey_id: str, req: ActionRequest):
         expected_version=req.expected_version,
         trip_duration=destination_playback,
     ).model_dump(mode="json")
+
+
+@router.post(
+    "/journeys/{journey_id}/practice",
+    description="Apply a ride-scoped simulation control when hosted demos are enabled.",
+    responses={**OWNER_ERRORS, **IDEMPOTENCY_ERRORS},
+)
+def practice(journey_id: str, req: PracticeRequest, rider_id: Annotated[str, Depends(required_rider)]):
+    if os.getenv("DEMO_SCENARIOS") != "1":
+        raise SimulationError("ROUTE_UNAVAILABLE", "Practice controls are unavailable.", status=404)
+    return journey_service.practice(journey_id, req, rider_id=rider_id).model_dump(mode="json")
 
 
 @router.post("/journeys/{journey_id}/tick", description="Development-only simulated clock advancement")

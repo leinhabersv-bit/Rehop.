@@ -62,6 +62,12 @@ class ActionRequest(BaseModel):
     expected_version: int | None = None
 
 
+class PracticeRequest(BaseModel):
+    action: Literal["pickup", "dropoff", "stall", "driver_cancel"]
+    ride_id: str = Field(min_length=1)
+    idempotency_key: str = Field(min_length=3)
+
+
 InjectionKind = Literal[
     "FORCE_MODE",
     "DRIVER_CANCEL",

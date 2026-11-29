@@ -921,6 +921,90 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorEnvelope'
+  /api/v1/journeys/{journey_id}/practice:
+    post:
+      tags:
+      - RideRescue simulation
+      summary: Practice
+      description: Apply a ride-scoped simulation control when hosted demos are enabled.
+      operationId: practice_api_v1_journeys__journey_id__practice_post
+      parameters:
+      - name: journey_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Journey Id
+      - name: x-ride-rider
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          title: X-Ride-Rider
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PracticeRequest'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '409':
+          description: The action conflicts with the current journey or reuses an
+            idempotency key.
+          x-error-codes:
+          - IDEMPOTENCY_KEY_REUSED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '422':
+          description: Invalid request or simulation parameters.
+          content:
+            application/json:
+              schema:
+                anyOf:
+                - $ref: '#/components/schemas/ErrorEnvelope'
+                - $ref: '#/components/schemas/HTTPValidationError'
+                title: Response 422 Practice Api V1 Journeys  Journey Id  Practice
+                  Post
+        '404':
+          description: Journey or development route unavailable.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '503':
+          description: Hosted storage unavailable.
+          x-error-codes:
+          - STORAGE_UNAVAILABLE
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '403':
+          x-error-codes:
+          - JOURNEY_NOT_OWNED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Forbidden
+        '428':
+          x-error-codes:
+          - RIDER_REQUIRED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Precondition Required
   /api/v1/journeys/{journey_id}/tick:
     post:
       tags:
@@ -1414,6 +1498,30 @@ components:
       - playing
       - speed
       title: PlaybackState
+    PracticeRequest:
+      properties:
+        action:
+          type: string
+          enum:
+          - pickup
+          - dropoff
+          - stall
+          - driver_cancel
+          title: Action
+        ride_id:
+          type: string
+          minLength: 1
+          title: Ride Id
+        idempotency_key:
+          type: string
+          minLength: 3
+          title: Idempotency Key
+      type: object
+      required:
+      - action
+      - ride_id
+      - idempotency_key
+      title: PracticeRequest
     QuoteRequest:
       properties:
         pickup:
