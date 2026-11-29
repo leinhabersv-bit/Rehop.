@@ -149,7 +149,7 @@ flowchart TD
 
 From the repository root, use `docker compose up --build`. Open http://localhost:3000 and http://localhost:8000/health. Docker is unavailable on the documentation author's machine, so this command remains unverified.
 
-Compose applies services/api/deploy/schema.sql on the first Postgres volume initialization. It uses Postgres through DATABASE_URL with REHOP_HOSTED=1 and enables inject with SIM_DEV_ENDPOINTS=1. The hosted allowlist excludes scripted scenario routes, even with that flag. Use ordinary browser booking for this stack and the memory-mode setup below for the scripted demo. Reusing an existing Postgres volume requires applying additive schema updates separately. The Compose password is a local demo credential.
+Compose applies services/api/deploy/schema.sql on the first Postgres volume initialization. It uses Postgres through DATABASE_URL with REHOP_HOSTED=1 and enables inject with SIM_DEV_ENDPOINTS=1. The legacy /scenarios run/tick routes remain local-only. Set DEMO_SCENARIOS=1 on the API to enable S13/S15/S17 through normal journey creation. S03 is always available through that path. See docs/demo-runbook.md for the hosted flow. Reusing an existing Postgres volume requires applying additive schema updates separately. The Compose password is a local demo credential.
 
 ### Run without Docker
 
@@ -219,6 +219,7 @@ The checked-in .env.example contains placeholders. Bash and PowerShell do not au
 | LLM_API_KEY / OPENAI_API_KEY | Optional secret, first takes precedence |
 | LLM_MODEL | Model identifier, default gpt-4o-mini |
 | LLM_TIMEOUT_S | Request timeout, default 4 seconds |
+| DEMO_SCENARIOS | 1 exposes S13/S15/S17 through normal creation and the demo selector endpoint |
 | DEMO_LIVE_LLM | 1 enables live LLM for API-started scripts, default offline |
 | TEST_DATABASE_URL | Disposable Postgres database for opt-in tests |
 | REHOP_ROUTE_ESTIMATE_URL | Optional route-duration service |
@@ -253,3 +254,5 @@ Temporary stops are slightly worse under RideRescue than no recovery. Both achie
 The 41 held-out hand-written driver messages scored 56.1% for rules and 80.5% for gemini-3.5-flash-lite overall, including fallbacks, in eval/results/llm_eval.md. This small synthetic set has no reported confidence interval and does not establish real-world language accuracy. API availability, latency and model changes affect live results.
 
 Hosted catch-up processes at most 180 ticks per request and carries debt forward. Postgres polling still restores the full journey. Optional WebSockets need reconnects and provide no durable background worker. See docs/audit-2026-11.md and docs/claims-and-limitations.md for remaining limitations.
+
+Hosted demo selector contract and the create → book → play → poll → approve flow are documented in docs/backend-events.md. GET /api/v1/demo/scenarios returns enabled choices. POST /api/v1/journeys?scenario=S13 requires the booking rider header and returns the ordinary journey response. Disabled or invalid choices return 422 SCENARIO_UNAVAILABLE.

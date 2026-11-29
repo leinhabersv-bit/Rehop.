@@ -47,9 +47,17 @@ class JourneyService:
     intelligence: IntelligencePort = DefaultIntelligence()
 
     def create(
-        self, request: JourneyCreate, scenario: str = "S01", *, profiled: bool | None = None
+        self,
+        request: JourneyCreate,
+        scenario: str = "S01",
+        *,
+        profiled: bool | None = None,
+        rider_id: str | None = None,
+        scripted_demo: bool = False,
     ) -> Session:
-        return create_ride(request, scenario=scenario, profiled=profiled)
+        return create_ride(
+            request, scenario=scenario, profiled=profiled, rider_id=rider_id, scripted_demo=scripted_demo
+        )
 
     def book(
         self,
@@ -506,7 +514,9 @@ class JourneyService:
         if not journey.ride or journey.state in STOPPED:
             raise SimulationError("INVALID_STATE", "No active driver conversation.")
         journey.driver_chat_signal = self.intelligence.classify_message(
-            text, offline=journey.deterministic and not getattr(journey, "demo_live_llm", False)
+            text,
+            offline=(journey.deterministic or getattr(journey, "scripted_demo", False))
+            and not getattr(journey, "demo_live_llm", False),
         )
         journey.add_event(
             EventType.DRIVER_MESSAGE_CLASSIFIED,

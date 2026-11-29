@@ -2,10 +2,11 @@ from __future__ import annotations
 
 import os
 import re
-from typing import Annotated, Literal
+from typing import Annotated
 from uuid import UUID, uuid4
 
 from fastapi import APIRouter, Depends, Header, Query, Response
+from pydantic import BaseModel
 
 from app.intelligence.interface import DefaultIntelligence
 from app.schemas.domain import PlaybackState
@@ -98,12 +99,73 @@ def get_quotes(req: QuoteRequest):
     }
 
 
-@router.post("/journeys", status_code=201)
+DEMO_SCENARIOS = {
+    "S01": "Profile-driven ordinary pickup with fictional providers.",
+    "S03": "A stalled driver leads to a rider-approved replacement.",
+    "S13": "A driver's cancellation request adds an advisory risk signal.",
+    "S15": "Replacement attempts fail after cancellation, ending visibly exhausted.",
+    "S17": "An unknown cancellation is verified before replacement booking.",
+}
+
+
+def enabled_demo_scenarios() -> dict[str, str]:
+    return {
+        key: value
+        for key, value in DEMO_SCENARIOS.items()
+        if key in {"S01", "S03"} or os.getenv("DEMO_SCENARIOS") == "1"
+    }
+
+
+class DemoScenario(BaseModel):
+    id: str
+    title: str
+    one_line_description: str
+
+
+@static_router.get("/demo/scenarios", response_model=list[DemoScenario])
+def demo_scenarios():
+    return [
+        DemoScenario(id=key, title=script_for(key).name, one_line_description=value)
+        for key, value in enabled_demo_scenarios().items()
+    ]
+
+
+@router.post(
+    "/journeys",
+    status_code=201,
+    responses={
+        **OWNER_ERRORS,
+        422: {**ERROR_RESPONSES[422], "x-error-codes": ["SCENARIO_UNAVAILABLE", "INVALID_PICKUP_DEADLINE"]},
+    },
+)
 def create_journey(
     req: JourneyCreate,
-    scenario: Annotated[Literal["S01", "S03"], Query(description="Simulated pickup behavior.")] = "S01",
+    scenario: Annotated[
+        str,
+        Query(
+            description="Simulated pickup behavior. S13/S15/S17 require DEMO_SCENARIOS=1.",
+            json_schema_extra={"enum": list(DEMO_SCENARIOS)},
+        ),
+    ] = "S01",
+    x_ride_rider: Annotated[UUID | None, Header()] = None,
 ):
-    return journey_service.create(req, scenario=scenario).snapshot().model_dump(mode="json")
+    if scenario not in enabled_demo_scenarios():
+        raise SimulationError(
+            "SCENARIO_UNAVAILABLE",
+            "Scenario is unsupported or disabled. See /api/v1/demo/scenarios.",
+            status=422,
+        )
+    scripted_demo = scenario not in {"S01", "S03"}
+    rider_id = str(x_ride_rider) if x_ride_rider else None
+    if scripted_demo and rider_id is None:
+        raise SimulationError(
+            "RIDER_REQUIRED", "Demo creation requires the booking rider header.", status=428
+        )
+    return (
+        journey_service.create(req, scenario=scenario, rider_id=rider_id, scripted_demo=scripted_demo)
+        .snapshot()
+        .model_dump(mode="json")
+    )
 
 
 @router.get(

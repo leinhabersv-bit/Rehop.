@@ -83,3 +83,25 @@ Generate OpenAPI from Python definitions with `python -m services.api.scripts.ex
 Run `python -m services.api.scripts.export_examples` to produce the seven `contracts/examples/s*-http.json` fixtures. Each includes request bodies, HTTP responses, final snapshot and ordered events obtained over TestClient HTTP. Scenario IDs and clocks are deterministic. These fixtures cover S01, S03, S05, S13, S14, S15 and S17.
 
 Run `services/api/scripts/check.sh` for fast checks or `services/api/scripts/check.sh --all` for statistical calibration and the 200-seed RANDOM smoke too. CI uses --all.
+
+## Hosted demo scenarios
+
+Set DEMO_SCENARIOS=1 on the API deployment to enable S13, S15 and S17. S01 and S03 retain their existing availability. GET /api/v1/demo/scenarios is public in both memory and hosted mode and returns a JSON array, with no envelope:
+
+```json
+[
+  {"id":"S01","title":"Healthy pickup","one_line_description":"Profile-driven ordinary pickup with fictional providers."},
+  {"id":"S03","title":"Driver stalled, ETA increasing","one_line_description":"A stalled driver leads to a rider-approved replacement."},
+  {"id":"S13","title":"Driver chat requests rider cancellation","one_line_description":"A driver's cancellation request adds an advisory risk signal."},
+  {"id":"S15","title":"Quote lost after cancellation: disclose recovery gap","one_line_description":"Replacement attempts fail after cancellation, ending visibly exhausted."},
+  {"id":"S17","title":"Cancellation result unknown","one_line_description":"An unknown cancellation is verified before replacement booking."}
+]
+```
+
+With the flag off, the array contains S01 and S03 only. FE2 should build the selector from this response. Create using POST /api/v1/journeys?scenario=S13 (or another listed id), with the existing JourneyCreate JSON body and X-Ride-Rider UUID header. Success remains 201 with the existing JourneySnapshot response. IDs remain journey_ followed by 12 hexadecimal characters. Creation makes quotes and records the owner without booking. S13/S15/S17 creation requires the rider header, returning 428 RIDER_REQUIRED if absent. Invalid or disabled scenario values return 422 SCENARIO_UNAVAILABLE in the existing error envelope.
+
+Book using POST /api/v1/journeys/{id}/book with quote_id, idempotency_key and optional expected_version. Send the same X-Ride-Rider on creation, booking, play and pause. POST /api/v1/journeys/{id}/play with {"speed":20}. Poll GET /api/v1/journeys/{id}/events?since_seq=CURSOR every 1–2 seconds, keeping ETag and using If-None-Match. A 304 leaves the cursor unchanged. Each read catches up elapsed time and restores the saved session. Approval/rejection uses the existing rescue/approve body with approved, idempotency_key and the current expected_version. Retry PLAYBACK_CATCHING_UP after about 1.5 seconds, at most five times.
+
+The script's provider results, quote offers and movement injections use the existing scenario data. Demo creation applies script auto-rebook policy, caps the requested fare limit at the script limit, and applies any script NEED_BY injection. Remaining rider limits are retained. S01/S03 creation keeps existing policy/deadline semantics. Demo sessions use rule classification by default. DEMO_LIVE_LLM=1 is captured at creation and enables live classification of S13's injected driver message, with ordinary LLM failure fallback. These two settings persist across hosted restores.
+
+No new event types are introduced. S15 ends with RECOVERY_EXHAUSTED and no confirmed replacement. S17 first emits RECONCILIATION_REQUIRED for an uncertain cancellation, then RECONCILED after status verification before confirming one replacement. The legacy /scenarios run/tick routes remain local-only. The new flow works with request-driven catch-up and needs no background worker.
