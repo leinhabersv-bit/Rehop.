@@ -188,6 +188,7 @@ app.openapi()["x-simulation-errors"] = {
     "QUOTE_EXPIRED": 409,
     "QUOTE_NOT_FOUND": 409,
     "RIDER_REQUIRED": 428,
+    "ROUTE_UNAVAILABLE": 404,
     "SCENARIO_NOT_FOUND": 404,
     "SCENARIO_UNAVAILABLE": 422,
     "SCENARIO_NOT_STARTED": 404,

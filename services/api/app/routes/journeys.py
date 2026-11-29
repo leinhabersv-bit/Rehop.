@@ -339,7 +339,14 @@ def confirm_pickup(journey_id: str, req: ActionRequest):
 @router.post(
     "/journeys/{journey_id}/practice",
     description="Apply a ride-scoped simulation control when hosted demos are enabled.",
-    responses={**OWNER_ERRORS, **IDEMPOTENCY_ERRORS},
+    responses={
+        **OWNER_ERRORS,
+        404: {**ERROR_RESPONSES[404], "x-error-codes": ["JOURNEY_NOT_FOUND", "ROUTE_UNAVAILABLE"]},
+        409: {
+            **IDEMPOTENCY_ERRORS[409],
+            "x-error-codes": ["IDEMPOTENCY_KEY_REUSED", "INVALID_STATE", "STALE_JOURNEY_VERSION"],
+        },
+    },
 )
 def practice(journey_id: str, req: PracticeRequest, rider_id: Annotated[str, Depends(required_rider)]):
     if os.getenv("DEMO_SCENARIOS") != "1":
