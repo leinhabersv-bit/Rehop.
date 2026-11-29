@@ -13,6 +13,7 @@ import PickupApproach from './PickupApproach';
 import { useActiveRide } from './ActiveRide';
 import DestinationTracking, { TripCompleted, useDestinationProgress } from './DestinationTracking';
 import { pickupActivity } from './pickup-activity';
+import { DriverMessageCard } from './DriverMessageCard';
 import styles from './journey.module.css';
 
 const finished = new Set(['PICKUP_CONFIRMED', 'EXHAUSTED', 'USER_CANCELLED']);
@@ -120,6 +121,10 @@ export default function JourneyPanel({ id }: { id: string }) {
       queryClient.setQueryData<Journey>(queryKey, (current) =>
         current && current.version > updated.version ? current : updated);
     } catch (failure) {
+      if (failure instanceof ApiError && failure.code === 'JOURNEY_NOT_OWNED') {
+        setError(failure.message);
+        return;
+      }
       // A lost response may have followed a committed action. Read status without replaying the action.
       const result = await query.refetch();
       const detail = failure instanceof Error ? failure.message : 'Request failed.';
@@ -189,7 +194,8 @@ export default function JourneyPanel({ id }: { id: string }) {
   );
   const latestRecovery = stream.events.findLast((event) => recoveryEvents.has(event.type));
   const status = reconciling ? reconciliationMessage : recoveryStatus(data, latestRecovery);
-  const { timeline, progress, stalled, startDistance } = pickupActivity(stream.events, ride);
+  const { timeline, progress, stalled, startDistance, driverMessage } = pickupActivity(stream.events, ride);
+  const showRecovery = !cancelledPickup && !replacementFailed;
   const positionStalled = stalled && risk?.band !== 'UNKNOWN' && !query.isError;
   const pickupStatus = ride && (data.state === 'MONITORING' || data.state === 'AWAITING_APPROVAL')
     ? positionStalled ? 'Driver paused' : rideLabels[ride.state] ?? readable(ride.state)
@@ -215,7 +221,8 @@ export default function JourneyPanel({ id }: { id: string }) {
       </div>
       <p role="status" className="text-sm text-[#e4eaff]">
         {playback.isPending ? 'Changing playback speed…' : playback.isError ?
-          (playback.error instanceof ApiError && playback.error.code === 'PLAYBACK_CATCHING_UP' ? playback.error.message : 'Couldn’t change playback speed. Try again.') :
+          (playback.error instanceof ApiError && ['PLAYBACK_CATCHING_UP', 'JOURNEY_NOT_OWNED'].includes(playback.error.code)
+            ? playback.error.message : 'Couldn’t change playback speed. Try again.') :
           speed ? `${boarded ? 'Trip' : 'Pickup'} running at ${speed}×.` : 'Speeds up pickup. Confirm boarding when you’re in.'}
       </p>
       {canPractice && (
@@ -349,20 +356,21 @@ export default function JourneyPanel({ id }: { id: string }) {
           </section>
 
         <div className={styles.trackColumn}>
-          {!cancelledPickup && !replacementFailed && <section className={`panel stack ${styles.card}`} aria-labelledby="recovery-title">
+          {(showRecovery || driverMessage) && <section className={`panel stack ${styles.card}`} aria-labelledby="recovery-title">
             <div className={styles.cardHeading}>
               <h2 ref={recoveryHeading} id="recovery-title" tabIndex={-1}><ShieldCheck size={20} aria-hidden="true" /> Pickup protection</h2>
-              {risk && !done && !reconciling && <span className={`badge ${risk.band === 'HIGH' ? 'high' : risk.band === 'LOW' ? 'low' : ''}`}>{readable(risk.band)} risk</span>}
+              {showRecovery && risk && !done && !reconciling && <span className={`badge ${risk.band === 'HIGH' ? 'high' : risk.band === 'LOW' ? 'low' : ''}`}>{readable(risk.band)} risk</span>}
             </div>
-            {status && <div className={done || reconciling ? 'inline-note' : styles.recoveryNotice} role="status">{status}</div>}
-            {risk && risk.band !== 'LOW' && !done && !reconciling && (
+            {driverMessage && <DriverMessageCard message={driverMessage} />}
+            {showRecovery && status && <div className={done || reconciling ? 'inline-note' : styles.recoveryNotice} role="status">{status}</div>}
+            {showRecovery && risk && risk.band !== 'LOW' && !done && !reconciling && (
               <div className="inline-note">
                 <strong>{risk.band === 'UNKNOWN' ? 'Pickup risk is uncertain' : `Pickup risk ${risk.score_0_100}/100`}</strong>
                 <p>{risk.explanation}</p>
               </div>
             )}
-            {(!risk || risk.band === 'LOW') && !status && <p className="muted">{ride ? 'Watching for pickup delays and driver cancellations.' : 'Pickup monitoring begins when a provider confirms a ride.'}</p>}
-            {backup && ride && (
+            {showRecovery && (!risk || risk.band === 'LOW') && !status && <p className="muted">{ride ? 'Watching for pickup delays and driver cancellations.' : 'Pickup monitoring begins when a provider confirms a ride.'}</p>}
+            {showRecovery && backup && ride && (
               <div className={`stack ${styles.backup}`}>
                 <p className="helper">Your current ride stays active until you approve a switch and the provider confirms cancellation.</p>
                 <dl className={styles.options}>
@@ -383,8 +391,8 @@ export default function JourneyPanel({ id }: { id: string }) {
                 </div>
               </div>
             )}
-            {action && <p role="status" className="helper">{action}</p>}
-            {error && <p role="alert" className="error">{error}</p>}
+            {showRecovery && action && <p role="status" className="helper">{action}</p>}
+            {showRecovery && error && <p role="alert" className="error">{error}</p>}
           </section>}
 
           {canAct && ride && (

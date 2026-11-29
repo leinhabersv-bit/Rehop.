@@ -13,6 +13,25 @@ const riderEvents: Record<string, string> = {
   RECONCILED: 'Provider status verified',
 };
 
+const driverMessageLabels: Record<string, string> = {
+  REQUEST_RIDER_CANCEL: 'Driver wants you to cancel',
+  TRAFFIC_DELAY: 'Driver is delayed',
+  ARRIVING: "Driver says they're arriving",
+};
+
+export type DriverMessage = { message: string; label: string; reader: string };
+
+function readDriverMessage(payload: Event['payload']): DriverMessage | undefined {
+  const { message, signal } = payload;
+  if (typeof message !== 'string' || !message.trim()) return;
+  const { label, source, model } = (signal ?? {}) as { label?: string; source?: string; model?: string | null };
+  return {
+    message,
+    label: label && Object.hasOwn(driverMessageLabels, label) ? driverMessageLabels[label] : 'Message noted',
+    reader: source === 'llm' ? model ? `Read by AI (${model})` : 'Read by AI' : 'Read by keyword rules',
+  };
+}
+
 function providerLabel(value: unknown) {
   return typeof value === 'string' && Object.hasOwn(providerName, value)
     ? providerName[value as Provider] : null;
@@ -26,6 +45,7 @@ export function pickupActivity(events: Event[], ride?: Ride | null) {
   let lastDistance: number | null = null;
   let lastMove: number | null = null;
   let stalled = false;
+  let driverMessage: DriverMessage | undefined;
 
   for (const event of events) {
     const timestamp = Date.parse(event.timestamp);
@@ -41,8 +61,12 @@ export function pickupActivity(events: Event[], ride?: Ride | null) {
       stalled = false;
     } else if (event.type === 'RECOVERY_CHECKED' && event.payload.step === 'limits') {
       label = 'Checking limits';
-    } else if (event.type === 'RISK_SIGNAL_ADDED' && event.payload.signal === 'driver_requests_rider_cancellation') {
-      label = 'Driver message suggests cancelling';
+    } else if (event.type === 'DRIVER_MESSAGE_CLASSIFIED') {
+      const message = readDriverMessage(event.payload);
+      if (message) {
+        driverMessage = message;
+        label = message.label;
+      }
     } else if (event.type === 'RECONCILIATION_REQUIRED') {
       label = event.payload.reason === 'VERIFICATION_REQUIRED'
         ? 'Booking status needs a manual check'
@@ -75,6 +99,7 @@ export function pickupActivity(events: Event[], ride?: Ride | null) {
   const start = ride?.ride_id === currentRide ? initialDistance : distance;
   return {
     timeline,
+    driverMessage,
     startDistance: ride?.ride_id === currentRide ? initialDistance : 0,
     progress: distance <= 0 ? 1 : start > 0 ? Math.max(0, 1 - distance / start) : 0,
     stalled: !!ride && ride.ride_id === currentRide && distance > 0 && stalled,

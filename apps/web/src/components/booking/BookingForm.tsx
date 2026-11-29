@@ -12,6 +12,7 @@ import { LocationInput } from './LocationInput';
 import { TripRoute } from './TripRoute';
 import { AiRequestInput, type ParsedIntentResult } from './AiRequestInput';
 import { IntentReviewCard } from './IntentReviewCard';
+import { friendlyScenario } from './scenario-copy';
 
 export interface BookingFormProps {
   initialPickup?: string | Location;
@@ -68,7 +69,7 @@ export function BookingForm({
     staleTime: 60_000,
     retry: false,
   });
-  const demoOptions = scenarios.data?.filter(option => option.id !== 'S01') ?? [];
+  const demoOptions = scenarios.data?.filter(option => option.id !== 'S01').map(friendlyScenario) ?? [];
   const selectedScenario = demoOptions.find(option => option.id === scenarioId);
 
   // Form states

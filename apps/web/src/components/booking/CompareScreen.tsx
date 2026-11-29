@@ -147,6 +147,11 @@ export function CompareScreen() {
       setPendingAttempt(request);
       setBookingError('The booking outcome is unknown. Check status before continuing.');
     } catch (err) {
+      if (err instanceof ApiError && err.code === 'JOURNEY_NOT_OWNED') {
+        setPendingAttempt(null);
+        setBookingError(err.message);
+        return;
+      }
       setHasOtherRide(err instanceof ApiError && err.code === 'ACTIVE_RIDE_EXISTS');
       const ambiguous = !(err instanceof ApiError) || !err.status || err.status === 408 || err.status >= 500;
       const providerUncertain = request.providerUncertain ||
@@ -174,6 +179,11 @@ export function CompareScreen() {
               await api.setPlaybackSpeed(request.journeyId, 20);
               break;
             } catch (error) {
+              if (error instanceof ApiError && error.code === 'JOURNEY_NOT_OWNED') {
+                handoff = undefined;
+                setBookingError(error.message);
+                break;
+              }
               // If playback is unavailable, tracking still opens for the booked ride.
               if (!(error instanceof ApiError) || error.code !== 'PLAYBACK_CATCHING_UP' || retries === 5) break;
               await new Promise<void>(resolve => window.setTimeout(resolve, 1500));
@@ -182,7 +192,7 @@ export function CompareScreen() {
         }
         const remaining = minDuration - (performance.now() - started);
         if (remaining > 0) await new Promise<void>((resolve) => window.setTimeout(resolve, remaining));
-        if (window.location.href === bookingUrl) router.replace(handoff);
+        if (handoff && window.location.href === bookingUrl) router.replace(handoff);
       }
       inFlight.current = false;
       setIsBooking(false);

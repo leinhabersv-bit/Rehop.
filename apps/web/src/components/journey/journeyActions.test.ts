@@ -55,4 +55,19 @@ describe('Versioned journey actions', () => {
     await expect(api.approve('journey-1', true, 12)).rejects.toMatchObject({ code: 'STALE_JOURNEY_VERSION' });
     expect(fetch).toHaveBeenCalledTimes(1);
   });
+
+  it.each([
+    () => api.setPlaybackSpeed('journey-1', 20),
+    () => api.practice('journey-1', 'ride-1', 'pickup'),
+    () => api.approve('journey-1', true, 12),
+  ])('gives a clear message when an action belongs to another session', async (action) => {
+    vi.stubGlobal('fetch', vi.fn(async () => Response.json({
+      error: { code: 'JOURNEY_NOT_OWNED', message: 'Server owner check failed.' },
+    }, { status: 403 })));
+    await expect(action()).rejects.toMatchObject({
+      code: 'JOURNEY_NOT_OWNED',
+      status: 403,
+      message: 'This ride belongs to another session. Book a new ride to try the demo.',
+    });
+  });
 });
