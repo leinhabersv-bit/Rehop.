@@ -423,7 +423,7 @@ test('blocks approval when the journey changes while the rider is reviewing the 
   await tick(request, id, 24);
   const review = page.getByRole('button', { name: /review switch.*fee/i });
   await expect(page.getByRole('region', { name: 'Pickup status' }).getByText('Driver paused', { exact: true }).first()).toBeVisible();
-  await expect(page.getByRole('link', { name: 'Jump to backup review' })).toHaveAttribute('href', '#review-switch');
+  await expect(review).toBeInViewport({ ratio: 1 });
   await review.click();
   const dialog = page.getByRole('dialog');
   const approval = dialog.getByRole('button', { name: 'Approve switch' });
