@@ -9,7 +9,6 @@ for (const width of [390, 1366]) {
     test(`${scenario} runs through the hosted picker at ${width}px`, async ({ page, request }) => {
       await page.setViewportSize({ width, height: 900 });
       await page.goto(`${web}/book`);
-      await page.getByText('Try a scenario', { exact: true }).click();
       const picker = page.getByLabel('Pickup scenario');
       await expect(picker.locator('option:not(:disabled)')).toHaveCount(5);
       await picker.selectOption(scenario);

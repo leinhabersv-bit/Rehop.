@@ -6,8 +6,10 @@ const api = process.env.REHOP_TEST_API ?? 'http://localhost:8000';
 
 async function bookPractice(page: Page) {
   await page.goto(`${web}/book`);
-  await page.getByText('Try a scenario', { exact: true }).click();
-  await page.getByLabel('Pickup scenario').selectOption('S03');
+  const picker = page.getByLabel('Pickup scenario');
+  await expect(picker).toHaveValue('S01');
+  await page.getByRole('button', { name: 'Recommended · Driver gets stuck' }).click();
+  await expect(picker).toHaveValue('S03');
   await page.getByRole('button', { name: 'Find my ride' }).click();
   await page.getByRole('button', { name: 'Book', exact: true }).click();
   const pickup = page.getByRole('region', { name: 'Simulated pickup speed' });
@@ -36,9 +38,11 @@ for (const width of [390, 1366]) {
       await page.setViewportSize({ width, height: 900 });
       const pickup = await bookPractice(page);
       const journey = `${api}/api/v1${new URL(page.url()).pathname}`.replace('/journey/', '/journeys/');
-      await pickup.getByText('Simulate a pickup problem', { exact: true }).click();
+      const simulation = pickup.getByRole('region', { name: 'Simulate a pickup problem' });
+      await expect(simulation.getByRole('button', { name: 'Driver stops moving' })).toBeInViewport();
+      await expect(simulation.getByRole('button', { name: 'Driver cancels' })).toBeInViewport();
       const applied = page.waitForResponse(response => response.url() === `${journey}/practice`);
-      await pickup.getByRole('button', { name: action }).click();
+      await simulation.getByRole('button', { name: action }).click();
       const response = await applied;
       expect(response.status()).toBe(200);
       const state: Journey = await response.json();
