@@ -81,12 +81,15 @@ async function json<T>(path: string, options?: RequestInit): Promise<T> {
 const post = <T>(path: string, body: unknown) =>
   json<T>(path, { method: 'POST', body: JSON.stringify(body) });
 
+type DemoScenario = { id: string; title: string; one_line_description: string };
+
 export const api = {
   locations: () => json<{ locations: Location[]; is_simulated?: boolean }>('/api/v1/locations'),
+  demoScenarios: () => json<DemoScenario[]>('/api/v1/demo/scenarios'),
   scenarios: () => json<{ scenarios: Scenario[] }>('/api/v1/scenarios'),
   scenarioRun: (id: string) => post<Journey>(`/api/v1/scenarios/${id}/run`, {}),
-  createJourney: (pickup: Location, dropoff: Location, policy: RecoveryPolicy, needBy: string, scenario: 'S01' | 'S03' = 'S01') =>
-    post<Journey>(scenario === 'S01' ? '/api/v1/journeys' : '/api/v1/journeys?scenario=S03', { pickup, dropoff, policy, need_by: needBy }),
+  createJourney: (pickup: Location, dropoff: Location, policy: RecoveryPolicy, needBy: string, scenario = 'S01') =>
+    post<Journey>(scenario === 'S01' ? '/api/v1/journeys' : `/api/v1/journeys?scenario=${encodeURIComponent(scenario)}`, { pickup, dropoff, policy, need_by: needBy }),
   parseIntent: (text: string) =>
     post<{
       pickup: string | null;

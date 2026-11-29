@@ -15,6 +15,16 @@ MAX_CATCH_UP_TICKS = 180
 def tracking(session: "Session") -> bool:
     if session.state == JourneyState.RECONCILING:
         return session.playing and (session.verification is None or session.verification.tries < 6)
+    if (
+        session.state == JourneyState.AWAITING_APPROVAL
+        and session.speed == 20
+        and (
+            getattr(session, "scripted_demo", False)
+            or (session.scenario == "S03" and not session.deterministic)
+        )
+    ):
+        # Keep the reviewed offer and version stable while a judge decides.
+        return False
     return (
         session.playing
         and session.state in {JourneyState.MONITORING, JourneyState.AWAITING_APPROVAL}

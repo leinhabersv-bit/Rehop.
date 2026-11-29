@@ -18,6 +18,7 @@ export interface BookingFormProps {
   initialDropoff?: string | Location;
   initialMaxFare?: number;
   initialAutoRebook?: boolean;
+  initialScenario?: string;
   className?: string;
 }
 
@@ -40,6 +41,7 @@ export function BookingForm({
   initialDropoff = 'Chennai Airport',
   initialMaxFare = 650,
   initialAutoRebook = false,
+  initialScenario = 'S01',
   className = '',
 }: BookingFormProps) {
   const router = useRouter();
@@ -56,6 +58,18 @@ export function BookingForm({
   });
 
   const availableLocations: Location[] = locationData?.locations ?? [];
+
+  const [scenarioOpen, setScenarioOpen] = useState(initialScenario !== 'S01');
+  const [scenarioId, setScenarioId] = useState(initialScenario);
+  const scenarios = useQuery({
+    queryKey: ['demo-scenarios'],
+    queryFn: api.demoScenarios,
+    enabled: scenarioOpen || scenarioId !== 'S01',
+    staleTime: 60_000,
+    retry: false,
+  });
+  const demoOptions = scenarios.data?.filter(option => option.id !== 'S01') ?? [];
+  const selectedScenario = demoOptions.find(option => option.id === scenarioId);
 
   // Form states
   const [pickup, setPickup] = useState(typeof initialPickup === 'string' ? initialPickup : initialPickup.label);
@@ -130,9 +144,11 @@ export function BookingForm({
         max_total_fare_inr: Number(maxFare),
         auto_rebook_on_confirmed_driver_cancel: autoRebook,
       };
-      const journey = await api.createJourney(fromLoc, toLoc, policy, calculateNeedBy(DEFAULT_PICKUP_WAIT));
+      const journey = await api.createJourney(fromLoc, toLoc, policy, calculateNeedBy(DEFAULT_PICKUP_WAIT), scenarioId);
+      const params = new URLSearchParams({ journey: journey.id });
+      if (scenarioId !== 'S01') params.set('scenario', scenarioId);
       startTransition(() => {
-        router.push(`/compare?journey=${journey.id}`);
+        router.push(`/compare?${params}`);
       });
     } catch (err) {
       setValidationError(
@@ -203,11 +219,33 @@ export function BookingForm({
               <span id="auto-rebook-detail" className="block text-xs leading-relaxed">If an eligible backup is available, RIDE &amp; SEEK books it and continues tracking. A delayed pickup still needs your approval to switch.</span>
             </span>
           </label>
+          <details open={scenarioOpen} onToggle={event => setScenarioOpen(event.currentTarget.open)}
+            className="rounded-2xl border border-[#d9dbe7] bg-[#f4f6ff] px-3 text-[#171b37]">
+            <summary className="min-h-11 cursor-pointer py-3 text-sm font-bold">
+              Try a scenario{selectedScenario && <span className="ml-2 text-xs font-medium text-[#475673]">· {selectedScenario.title}</span>}
+            </summary>
+            <div className="grid gap-2 pb-3">
+              {scenarios.isLoading && <p role="status" className="text-sm text-[#475673]">Loading scenarios…</p>}
+              {scenarios.isError && <p role="alert" className="text-sm text-[#a42644]">Scenarios are unavailable. <button type="button" className="underline" onClick={() => void scenarios.refetch()}>Try again</button></p>}
+              {scenarios.isSuccess && demoOptions.length === 0 && <p className="text-sm text-[#475673]">No scenarios are available right now.</p>}
+              <label htmlFor="pickup-scenario" className="text-sm font-semibold">Pickup scenario</label>
+              <select id="pickup-scenario" aria-describedby="pickup-scenario-description"
+                value={scenarioId} onChange={event => setScenarioId(event.target.value)}
+                className="min-h-11 w-full min-w-0 rounded-xl border border-[#a5b4d4] bg-white px-3 text-base">
+                <option value="S01">Standard pickup</option>
+                {scenarioId !== 'S01' && !selectedScenario && <option value={scenarioId} disabled>Unavailable scenario</option>}
+                {demoOptions.map(option => <option key={option.id} value={option.id}>{option.title}</option>)}
+              </select>
+              <p id="pickup-scenario-description" className="text-sm text-[#475673]">
+                {selectedScenario ? selectedScenario.one_line_description : 'Choose a simulated pickup story to see how Ride & Seek responds.'}
+              </p>
+            </div>
+          </details>
         </section>
 
         <div className="min-w-0 lg:col-start-1 lg:row-start-2">
           {validationError && <p role="alert" className="mb-2 px-2 text-sm font-semibold text-[#a42644]">{validationError}</p>}
-          <Button type="submit" fullWidth size="lg" disabled={!locationData || !!parsedIntent || navigating} loading={busy || navigating} loadingText="Finding rides…" rightIcon={<ArrowRight size={18} aria-hidden="true" />}>
+          <Button type="submit" fullWidth size="lg" disabled={!locationData || !!parsedIntent || navigating || (scenarioId !== 'S01' && !selectedScenario)} loading={busy || navigating} loadingText="Finding rides…" rightIcon={<ArrowRight size={18} aria-hidden="true" />}>
             Find my ride
           </Button>
         </div>
