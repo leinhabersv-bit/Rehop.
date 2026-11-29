@@ -211,6 +211,22 @@ export default function JourneyPanel({ id }: { id: string }) {
   };
   const speedControls = (
     <section aria-label={playbackLabel} className="mb-4 grid gap-2 rounded-xl border border-white/20 bg-white/10 p-3">
+      {!boarded && practiceAvailable && (
+        <section aria-labelledby="pickup-problem-title" className="mb-1 grid gap-2 rounded-xl bg-[#f0edff] p-3 text-[#382b70]">
+          <h3 id="pickup-problem-title" className="text-sm font-extrabold !text-[#382b70]">Simulate a pickup problem</h3>
+          <p className="text-xs leading-relaxed">
+            {canPractice ? 'Start with a stopped driver to see how pickup protection responds.' : 'Resolve the current backup offer before trying another problem.'}
+          </p>
+          <div data-help="simulate" className="grid gap-2 sm:grid-cols-2">
+            <button type="button" className="min-h-11 min-w-0 rounded-xl bg-[#563580] px-2 py-2 text-xs font-bold text-white hover:bg-[#382b70] disabled:opacity-55 sm:text-sm"
+              disabled={!canPractice || !!action || playback.isPending || query.isError}
+              onClick={() => applyPractice('stall', 'Simulating a stalled driver…')}>Driver stops moving</button>
+            <button type="button" className="min-h-11 min-w-0 rounded-xl border border-[#b8a8e2] bg-white px-2 py-2 text-xs font-bold text-[#382b70] hover:bg-[#fff9f0] disabled:opacity-55 sm:text-sm"
+              disabled={!canPractice || !!action || playback.isPending || query.isError}
+              onClick={() => applyPractice('driver_cancel', 'Simulating driver cancellation…')}>Driver cancels</button>
+          </div>
+        </section>
+      )}
       <p className="text-sm font-bold">{playbackLabel}</p>
       <div data-help="speed" className="grid grid-cols-2 items-stretch gap-2 sm:flex sm:flex-wrap">
         <button type="button" aria-label={`Fast-forward ${boarded ? 'trip' : 'pickup'} · 20×`} aria-pressed={speed === 20}
@@ -231,17 +247,6 @@ export default function JourneyPanel({ id }: { id: string }) {
             onClick={() => applyPractice(boarded ? 'dropoff' : 'pickup', boarded ? 'Going to drop-off…' : 'Bringing the driver to pickup…')}>
             {boarded ? 'Skip to drop-off' : 'Skip to pickup'}
           </button>
-          {!boarded && <details>
-            <summary data-help="simulate" className="min-h-11 cursor-pointer py-3 text-sm font-semibold">Simulate a pickup problem</summary>
-            <div className="grid gap-2 sm:grid-cols-2">
-              <button type="button" className="btn secondary !min-h-11 !px-2 text-xs sm:text-sm"
-                disabled={!!action || playback.isPending || query.isError}
-                onClick={() => applyPractice('stall', 'Simulating a stalled driver…')}>Driver stops moving</button>
-              <button type="button" className="btn secondary !min-h-11 !px-2 text-xs sm:text-sm"
-                disabled={!!action || playback.isPending || query.isError}
-                onClick={() => applyPractice('driver_cancel', 'Simulating driver cancellation…')}>Driver cancels</button>
-            </div>
-          </details>}
         </div>
       )}
     </section>

@@ -89,7 +89,6 @@ test('help follows the rider from home through booking, tracking and the receipt
   await expect(page.getByRole('link', { name: 'Plan your ride' })).toBeVisible();
   await checkFirstStep('Plan your ride');
   await page.goto(`${web}/book`);
-  await page.getByText('Try a scenario', { exact: true }).click();
   await page.getByLabel('Pickup scenario').selectOption('S03');
   await page.getByRole('button', { name: 'Find my ride' }).click();
   const booking = page.getByRole('button', { name: 'Book', exact: true });
@@ -118,7 +117,6 @@ for (const width of [390, 1366]) {
   test(`help explains the driver message and backup offer at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 760 });
     await page.goto(`${web}/book`);
-    await page.getByText('Try a scenario', { exact: true }).click();
     await page.getByLabel('Pickup scenario').selectOption('S13');
     await page.getByRole('button', { name: 'Find my ride' }).click();
     await page.getByRole('button', { name: 'Book', exact: true }).click();
