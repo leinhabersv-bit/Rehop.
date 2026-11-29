@@ -66,7 +66,9 @@ app.include_router(static_router)
 app.include_router(router)
 
 public_api = {
-    "GET": re.compile(r"/(?:health|api/v1/(?:locations|journeys/journey_[a-f0-9]{12}(?:/events)?))"),
+    "GET": re.compile(
+        r"/(?:health|api/v1/(?:locations|demo/scenarios|journeys/journey_[a-f0-9]{12}(?:/events)?))"
+    ),
     "POST": re.compile(
         r"/api/v1/(?:intent/parse|journeys(?:/journey_[a-f0-9]{12}/"
         r"(?:book|cancel|rescue/approve|pickup/confirm|driver-message|play|pause))?"
@@ -187,6 +189,7 @@ app.openapi()["x-simulation-errors"] = {
     "QUOTE_NOT_FOUND": 409,
     "RIDER_REQUIRED": 428,
     "SCENARIO_NOT_FOUND": 404,
+    "SCENARIO_UNAVAILABLE": 422,
     "SCENARIO_NOT_STARTED": 404,
     "STALE_JOURNEY_VERSION": 409,
     "STORAGE_UNAVAILABLE": 503,

@@ -17,6 +17,22 @@ paths:
           content:
             application/json:
               schema: {}
+  /api/v1/demo/scenarios:
+    get:
+      tags:
+      - RideRescue simulation
+      summary: Demo Scenarios
+      operationId: demo_scenarios_api_v1_demo_scenarios_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                items:
+                  $ref: '#/components/schemas/DemoScenario'
+                type: array
+                title: Response Demo Scenarios Api V1 Demo Scenarios Get
   /api/v1/intent/parse:
     post:
       tags:
@@ -182,14 +198,26 @@ paths:
         in: query
         required: false
         schema:
+          type: string
+          description: Simulated pickup behavior. S13/S15/S17 require DEMO_SCENARIOS=1.
           enum:
           - S01
           - S03
-          type: string
-          description: Simulated pickup behavior.
+          - S13
+          - S15
+          - S17
           default: S01
           title: Scenario
-        description: Simulated pickup behavior.
+        description: Simulated pickup behavior. S13/S15/S17 require DEMO_SCENARIOS=1.
+      - name: x-ride-rider
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          title: X-Ride-Rider
       requestBody:
         required: true
         content:
@@ -211,6 +239,9 @@ paths:
                 $ref: '#/components/schemas/ErrorEnvelope'
         '422':
           description: Invalid request or simulation parameters.
+          x-error-codes:
+          - SCENARIO_UNAVAILABLE
+          - INVALID_PICKUP_DEADLINE
           content:
             application/json:
               schema:
@@ -232,6 +263,22 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorEnvelope'
+        '403':
+          x-error-codes:
+          - JOURNEY_NOT_OWNED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Forbidden
+        '428':
+          x-error-codes:
+          - RIDER_REQUIRED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Precondition Required
   /api/v1/journeys/{journey_id}:
     get:
       tags:
@@ -1162,6 +1209,23 @@ components:
       - quote_id
       - idempotency_key
       title: BookRequest
+    DemoScenario:
+      properties:
+        id:
+          type: string
+          title: Id
+        title:
+          type: string
+          title: Title
+        one_line_description:
+          type: string
+          title: One Line Description
+      type: object
+      required:
+      - id
+      - title
+      - one_line_description
+      title: DemoScenario
     DriverMessageRequest:
       properties:
         text:
@@ -1451,6 +1515,7 @@ x-simulation-errors:
   QUOTE_NOT_FOUND: 409
   RIDER_REQUIRED: 428
   SCENARIO_NOT_FOUND: 404
+  SCENARIO_UNAVAILABLE: 422
   SCENARIO_NOT_STARTED: 404
   STALE_JOURNEY_VERSION: 409
   STORAGE_UNAVAILABLE: 503

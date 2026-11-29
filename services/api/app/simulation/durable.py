@@ -2,7 +2,7 @@
 
 import os
 from contextlib import contextmanager
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 from pydantic import BaseModel, Field, model_validator
 
@@ -22,7 +22,7 @@ from app.schemas.domain import (
 from app.schemas.enums import JourneyState, Provider, RiskBand
 from app.schemas.requests import JourneyCreate, Location, PlaybackSpeed, RecoveryPolicy
 from app.simulation.clock import TICK, catch_up, tracking
-from app.simulation.engine import Command, Session, store
+from app.simulation.engine import BASE_TIME, Command, Session, store
 from app.simulation.providers import ProviderState, ScenarioOverrides
 from app.simulation.scenarios import script_for
 from app.simulation.world import DriverSim
@@ -34,6 +34,8 @@ local_booking_slots: dict[str, str] = {}
 
 
 class StoredSession(BaseModel):
+    scripted_demo: bool = False
+    demo_live_llm: bool = False
     owner_rider_id: str | None = None
     id: str
     pickup: Location
@@ -149,15 +151,36 @@ def database():
         ) from error
 
 
-def create_ride(request: JourneyCreate, scenario: str = "S01", *, profiled: bool | None = None) -> Session:
+def create_ride(
+    request: JourneyCreate,
+    scenario: str = "S01",
+    *,
+    profiled: bool | None = None,
+    rider_id: str | None = None,
+    scripted_demo: bool = False,
+) -> Session:
+    if scripted_demo:
+        script = script_for(scenario)
+        request = request.model_copy(deep=True)
+        request.policy.auto_rebook_on_confirmed_driver_cancel = script.auto_rebook
+        request.policy.max_total_fare_inr = min(request.policy.max_total_fare_inr, script.fare_cap)
+        for injection in script.injections_for("NEED_BY"):
+            request.need_by = BASE_TIME + timedelta(minutes=injection.params["minutes"])
     if profiled is None:
         profiled = script_for(scenario).ordinary_profiled
     if not HOSTED:
         with store.lock:
-            return store.create(request, scenario=scenario, profiled=profiled)
+            session = store.create(request, scenario=scenario, profiled=profiled)
+            session.owner_rider_id = rider_id
+            session.scripted_demo = scripted_demo
+            session.demo_live_llm = scripted_demo and os.getenv("DEMO_LIVE_LLM") == "1"
+            return session
     from psycopg.types.json import Jsonb
 
     session = Session(request, scenario, profiled=profiled)
+    session.owner_rider_id = rider_id
+    session.scripted_demo = scripted_demo
+    session.demo_live_llm = scripted_demo and os.getenv("DEMO_LIVE_LLM") == "1"
     payload = StoredSession.model_validate(vars(session)).model_dump(mode="json")
     with database() as connection:
         connection.execute(
