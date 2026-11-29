@@ -71,7 +71,7 @@ public_api = {
     ),
     "POST": re.compile(
         r"/api/v1/(?:intent/parse|journeys(?:/journey_[a-f0-9]{12}/"
-        r"(?:book|cancel|rescue/approve|pickup/confirm|driver-message|play|pause))?"
+        r"(?:book|cancel|rescue/approve|pickup/confirm|driver-message|play|pause|practice))?"
         r"|sim/journeys/journey_[a-f0-9]{12}/inject)"
     ),
 }
@@ -188,6 +188,7 @@ app.openapi()["x-simulation-errors"] = {
     "QUOTE_EXPIRED": 409,
     "QUOTE_NOT_FOUND": 409,
     "RIDER_REQUIRED": 428,
+    "ROUTE_UNAVAILABLE": 404,
     "SCENARIO_NOT_FOUND": 404,
     "SCENARIO_UNAVAILABLE": 422,
     "SCENARIO_NOT_STARTED": 404,

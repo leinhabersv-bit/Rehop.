@@ -82,6 +82,7 @@ const post = <T>(path: string, body: unknown) =>
   json<T>(path, { method: 'POST', body: JSON.stringify(body) });
 
 type DemoScenario = { id: string; title: string; one_line_description: string };
+export type PracticeAction = 'pickup' | 'dropoff' | 'stall' | 'driver_cancel';
 
 export const api = {
   locations: () => json<{ locations: Location[]; is_simulated?: boolean }>('/api/v1/locations'),
@@ -123,6 +124,12 @@ export const api = {
   tick: (id: string, steps = 6) => post<Journey>(`/api/v1/journeys/${id}/tick`, { steps }),
   setPlaybackSpeed: (id: string, speed: 1 | 20) =>
     post<{ playing: boolean; speed: 1 | 20 }>(`/api/v1/journeys/${encodeURIComponent(id)}/play`, { speed }),
+  practice: (id: string, rideId: string, action: PracticeAction) =>
+    post<Journey>(`/api/v1/journeys/${encodeURIComponent(id)}/practice`, {
+      action,
+      ride_id: rideId,
+      idempotency_key: crypto.randomUUID(),
+    }),
   approve: (id: string, approved: boolean, version: number) =>
     post<Journey>(`/api/v1/journeys/${id}/rescue/approve`, {
       approved,

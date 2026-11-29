@@ -4,7 +4,7 @@ import { useRef, useState } from 'react';
 import Link from 'next/link';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Activity, CarFront, Check, MapPin, ShieldCheck } from 'lucide-react';
-import { api, ApiError } from '@/lib/api/client';
+import { api, ApiError, type PracticeAction } from '@/lib/api/client';
 import { providerName, type Event, type Journey } from '@/types';
 import { useJourneyEvents, type Connection } from '@/hooks/useJourneyEvents';
 import { TripRoute } from '@/components/booking/TripRoute';
@@ -92,6 +92,13 @@ export default function JourneyPanel({ id }: { id: string }) {
     onSettled: () => queryClient.invalidateQueries({ queryKey }),
   });
   const data = query.data;
+  const { data: scenarios } = useQuery({
+    queryKey: ['demo-scenarios'],
+    queryFn: api.demoScenarios,
+    enabled: !!data?.active_ride_id,
+    staleTime: 60_000,
+    retry: false,
+  });
   const destination = useDestinationProgress(data?.state === 'PICKUP_CONFIRMED' ? data : undefined,
     data?.arrives_at ? Date.parse(data.arrives_at) : arrivals[id]);
   const [reviewed, setReviewed] = useState<Journey | null>(null);
@@ -191,6 +198,11 @@ export default function JourneyPanel({ id }: { id: string }) {
     : ride?.state === 'DRIVER_ARRIVED' ? 1 : 0;
   const playbackLabel = boarded ? 'Simulated trip speed' : 'Simulated pickup speed';
   const speed = boarded ? data.destination_speed ?? 20 : playback.data?.speed;
+  const practiceAvailable = !!ride && scenarios?.some(scenario => scenario.id === 'S13');
+  const canPractice = practiceAvailable && (boarded || data.state === 'MONITORING');
+  const applyPractice = (kind: PracticeAction, message: string) => {
+    if (ride && canPractice) void act(message, () => api.practice(id, ride.ride_id, kind));
+  };
   const speedControls = (
     <section aria-label={playbackLabel} className="mb-4 grid gap-2 rounded-xl border border-white/20 bg-white/10 p-3">
       <p className="text-sm font-bold">{playbackLabel}</p>
@@ -206,6 +218,25 @@ export default function JourneyPanel({ id }: { id: string }) {
           (playback.error instanceof ApiError && playback.error.code === 'PLAYBACK_CATCHING_UP' ? playback.error.message : 'Couldn’t change playback speed. Try again.') :
           speed ? `${boarded ? 'Trip' : 'Pickup'} running at ${speed}×.` : 'Speeds up pickup. Confirm boarding when you’re in.'}
       </p>
+      {canPractice && (
+        <div className="mt-1 grid gap-2 border-t border-white/20 pt-3">
+          <button type="button" className="btn secondary !min-h-11" disabled={!!action || playback.isPending || query.isError}
+            onClick={() => applyPractice(boarded ? 'dropoff' : 'pickup', boarded ? 'Going to drop-off…' : 'Bringing the driver to pickup…')}>
+            {boarded ? 'Skip to drop-off' : 'Skip to pickup'}
+          </button>
+          {!boarded && <details>
+            <summary className="min-h-11 cursor-pointer py-3 text-sm font-semibold">Simulate a pickup problem</summary>
+            <div className="grid gap-2 sm:grid-cols-2">
+              <button type="button" className="btn secondary !min-h-11 !px-2 text-xs sm:text-sm"
+                disabled={!!action || playback.isPending || query.isError}
+                onClick={() => applyPractice('stall', 'Simulating a stalled driver…')}>Driver stops moving</button>
+              <button type="button" className="btn secondary !min-h-11 !px-2 text-xs sm:text-sm"
+                disabled={!!action || playback.isPending || query.isError}
+                onClick={() => applyPractice('driver_cancel', 'Simulating driver cancellation…')}>Driver cancels</button>
+            </div>
+          </details>}
+        </div>
+      )}
     </section>
   );
 
@@ -284,7 +315,7 @@ export default function JourneyPanel({ id }: { id: string }) {
               <button id="confirm-boarding" className="btn scroll-mt-24" disabled={!canBoard} onClick={() => void act('Confirming boarding…', () => api.confirmPickup(id, data.version))}>Confirm boarding</button>
             </div>}
             {boarded ? <DestinationTracking pickup={data.pickup} dropoff={data.dropoff} progress={destination}
-              controls={data.arrives_at && speedControls} /> : ride && (
+              controls={(data.arrives_at || (practiceAvailable && data.boarded_at)) && speedControls} /> : ride && (
               <>
                 <div className={styles.pickupTracking}>
                   <dl className={styles.stats}>
