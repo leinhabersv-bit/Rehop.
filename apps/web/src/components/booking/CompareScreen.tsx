@@ -71,7 +71,10 @@ export function CompareScreen() {
   const canBook = journey?.state === 'WAITING_FOR_RIDE' && !journey.booking_uncertain && !journey.active_ride_id;
   const listedQuotes = journey?.quotes.filter((quote) => quote.quote_id !== recommended?.quote_id) ?? [];
   const allOverBudget = !!journey?.quotes.length && journey.quotes.every((quote) => !isQuoteWithinPolicy(quote, journey.policy));
-  const editTrip = journey ? `/book?edit=${encodeURIComponent(journey.id)}` : '/book';
+  const demo = journey && journey.scenario !== 'S01' && searchParams.get('scenario') === journey.scenario;
+  const editTrip = journey
+    ? `/book?${new URLSearchParams({ edit: journey.id, ...(demo ? { scenario: journey.scenario } : {}) })}`
+    : '/book';
 
   const handleConfirmBooking = async () => {
     if (inFlight.current || !journey || blocked) return;
@@ -94,6 +97,7 @@ export function CompareScreen() {
     const minDuration = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 1_000;
     const bookingUrl = window.location.href;
     let handoff: string | undefined;
+    let startScenarioPlayback = false;
     const acceptSnapshot = (snapshot: Journey) => {
       if (snapshot?.id !== request.journeyId || typeof snapshot.version !== 'number' ||
           typeof snapshot.booking_uncertain !== 'boolean' || typeof snapshot.state !== 'string' ||
@@ -102,6 +106,7 @@ export function CompareScreen() {
       if (hasConfirmedRide(snapshot, request.quoteId)) {
         rememberRide(snapshot.id);
         handoff = `/journey/${encodeURIComponent(snapshot.id)}`;
+        startScenarioPlayback = !!demo;
         setBookingConfirmed(true);
         setPendingAttempt(null);
         return true;
@@ -109,6 +114,7 @@ export function CompareScreen() {
       if (snapshot.booking_uncertain || snapshot.state === 'RECONCILING') {
         rememberRide(snapshot.id);
         handoff = `/journey/${encodeURIComponent(snapshot.id)}`;
+        startScenarioPlayback = !!demo;
         setBookingError('The provider has yet to confirm the booking.');
         setPendingAttempt(null);
         return true;
@@ -162,6 +168,18 @@ export function CompareScreen() {
       }
     } finally {
       if (handoff && window.location.href === bookingUrl) {
+        if (startScenarioPlayback) {
+          for (let retries = 0; window.location.href === bookingUrl; retries += 1) {
+            try {
+              await api.setPlaybackSpeed(request.journeyId, 20);
+              break;
+            } catch (error) {
+              // If playback is unavailable, tracking still opens for the booked ride.
+              if (!(error instanceof ApiError) || error.code !== 'PLAYBACK_CATCHING_UP' || retries === 5) break;
+              await new Promise<void>(resolve => window.setTimeout(resolve, 1500));
+            }
+          }
+        }
         const remaining = minDuration - (performance.now() - started);
         if (remaining > 0) await new Promise<void>((resolve) => window.setTimeout(resolve, remaining));
         if (window.location.href === bookingUrl) router.replace(handoff);
@@ -215,6 +233,7 @@ export function CompareScreen() {
         <div>
           <p className="mb-1 text-xs font-bold uppercase tracking-wider text-[#173ed7]">Step 2 of 2 · Simulated booking</p>
           <h1 className="text-3xl font-black tracking-tight sm:text-5xl">{canBook ? 'Review your ride' : 'Your ride'}</h1>
+          {demo && <p className="mt-2 text-sm text-[#475673]">This practice ride runs at 20× after booking.</p>}
         </div>
         {journey && (
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-2xl border border-[#d9dbe7] bg-[#edf1ff] p-3.5 text-sm">

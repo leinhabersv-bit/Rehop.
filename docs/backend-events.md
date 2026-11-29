@@ -104,4 +104,6 @@ Book using POST /api/v1/journeys/{id}/book with quote_id, idempotency_key and op
 
 The script's provider results, quote offers and movement injections use the existing scenario data. Demo creation applies script auto-rebook policy, caps the requested fare limit at the script limit, and applies any script NEED_BY injection. Remaining rider limits are retained. S01/S03 creation keeps existing policy/deadline semantics. Demo sessions use rule classification by default. DEMO_LIVE_LLM=1 is captured at creation and enables live classification of S13's injected driver message, with ordinary LLM failure fallback. These two settings persist across hosted restores.
 
+At 20×, these scenario journeys pause at a switch proposal so the rider can review a stable offer. The clock starts again after the rider decides if the journey is still active or needs reconciliation.
+
 No new event types are introduced. S15 ends with RECOVERY_EXHAUSTED and no confirmed replacement. S17 first emits RECONCILIATION_REQUIRED for an uncertain cancellation, then RECONCILED after status verification before confirming one replacement. The legacy /scenarios run/tick routes remain local-only. The new flow works with request-driven catch-up and needs no background worker.

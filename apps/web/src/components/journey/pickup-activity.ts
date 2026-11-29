@@ -10,6 +10,7 @@ const riderEvents: Record<string, string> = {
   REPLACEMENT_QUOTE_LOST: 'The backup ride became unavailable',
   QUOTE_REFRESH_FAILED: 'The backup ride became unavailable',
   RECOVERY_EXHAUSTED: 'No replacement ride available',
+  RECONCILED: 'Provider status verified',
 };
 
 function providerLabel(value: unknown) {
@@ -40,6 +41,12 @@ export function pickupActivity(events: Event[], ride?: Ride | null) {
       stalled = false;
     } else if (event.type === 'RECOVERY_CHECKED' && event.payload.step === 'limits') {
       label = 'Checking limits';
+    } else if (event.type === 'RISK_SIGNAL_ADDED' && event.payload.signal === 'driver_requests_rider_cancellation') {
+      label = 'Driver message suggests cancelling';
+    } else if (event.type === 'RECONCILIATION_REQUIRED') {
+      label = event.payload.reason === 'VERIFICATION_REQUIRED'
+        ? 'Booking status needs a manual check'
+        : 'Checking provider status';
     } else if (event.type === 'BACKUP_FOUND') {
       const candidate = event.payload.candidate as { provider?: Provider; pickup_eta_sec?: number } | undefined;
       const provider = providerLabel(candidate?.provider);
