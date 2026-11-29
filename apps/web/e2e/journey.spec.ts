@@ -1,4 +1,5 @@
-import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
+import { expect, test } from './mock-maps';
+import { type APIRequestContext, type Page } from '@playwright/test';
 import type { Event, Journey } from '../src/types';
 import { randomUUID } from 'node:crypto';
 

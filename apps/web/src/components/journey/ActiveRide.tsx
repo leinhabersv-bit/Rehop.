@@ -6,7 +6,6 @@ import { usePathname, useRouter } from 'next/navigation';
 import { RoutePending } from '@/components/ui/RoutePending';
 import { useDrivingRoute } from '@/components/booking/TripRoute';
 import { api } from '@/lib/api/client';
-import { googleMapsKey } from '@/lib/google-maps';
 import { clearPendingTrip, recentRideSnapshot, rememberPendingTrip, rememberRideArrival, subscribeToRides } from '@/lib/recent-rides';
 import { tripPlaybackLengthMs } from '@/lib/trip-playback';
 import type { Journey, Location } from '@/types';
@@ -47,7 +46,7 @@ export function ActiveRideProvider({ children }: { children: ReactNode }) {
     ride?.state === 'PICKUP_CONFIRMED' && !!ride.boarded_at && (arrivals[ride.id] ?? Infinity) > now);
   const recorded = boarded ? arrivals[boarded.id] : undefined;
   const route = useDrivingRoute(boarded ? point(boarded.pickup) : '', boarded ? point(boarded.dropoff) : '',
-    googleMapsKey ? 'google-map' : 'osm', !!boarded && recorded === undefined);
+    'osm', !!boarded && recorded === undefined);
   const end = recorded ?? (boarded?.boarded_at && route.data
     ? Date.parse(boarded.boarded_at) + tripPlaybackLengthMs(route.data.durationSeconds) : undefined);
 

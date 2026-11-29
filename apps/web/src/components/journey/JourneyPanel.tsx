@@ -443,7 +443,7 @@ export default function JourneyPanel({ id }: { id: string }) {
             ) : <p className="muted">Journey updates will appear here.</p>}
           </aside>
         </div>
-        <div className={styles.tripMap}><TripRoute pickup={data.pickup} dropoff={data.dropoff} hideGoogleMap={boarded} /></div>
+        {!boarded && <div className={styles.tripMap}><TripRoute pickup={data.pickup} dropoff={data.dropoff} /></div>}
       </div>
     </>
   );

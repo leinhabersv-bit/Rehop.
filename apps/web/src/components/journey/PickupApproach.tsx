@@ -3,8 +3,7 @@
 import dynamic from 'next/dynamic';
 import { useMemo } from 'react';
 import { MapPin } from 'lucide-react';
-import { useDrivingRoute } from '@/components/booking/TripRoute';
-import { googleMapsKey } from '@/lib/google-maps';
+import { GoogleRouteControl, useDrivingRoute, useGoogleRoute } from '@/components/booking/TripRoute';
 import { formatDrivingDuration } from '@/lib/maps';
 import { measureRoute } from '@/lib/route-path';
 import type { Location } from '@/types';
@@ -27,15 +26,16 @@ export default function PickupApproach({ pickup, dropoff, startDistance, distanc
 }) {
   const format = (lng: number, lat: number) => `${lng.toFixed(6)},${lat.toFixed(6)}`;
   const to = format(pickup.lng, pickup.lat);
-  const trip = useDrivingRoute(to, format(dropoff.lng, dropoff.lat), 'google-map', Boolean(googleMapsKey));
+  const trip = useDrivingRoute(to, format(dropoff.lng, dropoff.lat), 'osm', startDistance > 0);
   // The simulator supplies distance only. Use a point on the outbound road as
   // its starting location, then ask Google for the legal route back to pickup.
-  const path = trip.data?.provider === 'google' ? trip.data.coordinates : undefined;
+  const path = trip.data?.coordinates;
   const origin = useMemo(() => path && path.length >= 2 && startDistance > 0
     ? measureRoute(path).pointAt(startDistance) : undefined, [path, startDistance]);
   const from = origin ? format(...origin) : to;
-  const route = useDrivingRoute(from, to, 'google-map', Boolean(googleMapsKey && origin));
-  const coordinates = route.data?.provider === 'google' ? route.data.coordinates : undefined;
+  const google = useGoogleRoute(from, to);
+  const route = google.requested ? google.route.data : undefined;
+  const coordinates = route?.provider === 'google' ? route.coordinates : undefined;
   const showMap = !!(coordinates && coordinates.length >= 2);
   const hasPosition = startDistance > 0 || progress === 1;
   const cab = <RideCab stalled={stalled} progress={showMap ? undefined : progress} />;
@@ -45,33 +45,35 @@ export default function PickupApproach({ pickup, dropoff, startDistance, distanc
       <div className={styles.pickupMap}>
         <div className={styles.approachHeading}>
           <span>Driver location</span>
-          <span>{route.data?.trafficAware ? 'Google Maps · live traffic' : 'Google Maps · traffic excluded'}</span>
+          <span>{route?.trafficAware ? 'Google Maps · live traffic' : 'Google Maps · traffic excluded'}</span>
         </div>
-        {route.data?.trafficAware && <p className="px-3 pb-2 text-sm text-[#e4eaff]">
-          Simulated position · Road estimate {formatDrivingDuration(route.data.durationSeconds * (1 - progress))}
+        {route?.trafficAware && <p className="px-3 pb-2 text-sm text-[#e4eaff]">
+          Simulated position · Road estimate {formatDrivingDuration(route.durationSeconds * (1 - progress))}
         </p>}
+        <div className="px-3 pb-3 text-[#e4eaff]"><GoogleRouteControl google={google} label="Google pickup route" /></div>
         <GoogleDrivingMap coordinates={coordinates} pickup={pickup} dropoff={pickup} driver={{ progress, marker: cab }} />
         <div className={styles.approachFooter}><span>{stalled ? 'Position unchanged' : status}</span><span>Pickup · {pickup.label}</span></div>
       </div>
     );
   }
 
-  const loading = googleMapsKey && (trip.fetchStatus !== 'idle' || (origin && route.fetchStatus !== 'idle'));
   return (
-    <div className={styles.approach} role="img" aria-label={`Simulated driver approach. ${status}. ${stalled ? 'Driver position unchanged. ' : ''}${distance} to pickup.`}>
-      <div className={styles.approachHeading} aria-hidden="true">
-        <span>Driver location</span>
-        <span>{!hasPosition ? 'Loading driver position…' : loading ? 'Loading Google Maps pickup route…' :
-          googleMapsKey ? 'Google pickup route unavailable' : 'Simulated pickup route'}</span>
+    <div className="grid gap-2 text-[#e4eaff]">
+      <div className={styles.approach} role="img" aria-label={`Simulated driver approach. ${status}. ${stalled ? 'Driver position unchanged. ' : ''}${distance} to pickup.`}>
+        <div className={styles.approachHeading} aria-hidden="true">
+          <span>Driver location</span>
+          <span>{!hasPosition ? 'Loading driver position…' : 'Simulated pickup route'}</span>
+        </div>
+        <div className={styles.approachTrack} aria-hidden="true">
+          <span className={styles.approachPin}><MapPin size={23} /></span>
+          {hasPosition && cab}
+        </div>
+        <div className={styles.approachFooter} aria-hidden="true">
+          <span>{stalled ? 'Position unchanged' : status}</span>
+          <span>Pickup · {pickup.label}</span>
+        </div>
       </div>
-      <div className={styles.approachTrack} aria-hidden="true">
-        <span className={styles.approachPin}><MapPin size={23} /></span>
-        {hasPosition && cab}
-      </div>
-      <div className={styles.approachFooter} aria-hidden="true">
-        <span>{stalled ? 'Position unchanged' : status}</span>
-        <span>Pickup · {pickup.label}</span>
-      </div>
+      <GoogleRouteControl google={google} label="Google pickup route" />
     </div>
   );
 }

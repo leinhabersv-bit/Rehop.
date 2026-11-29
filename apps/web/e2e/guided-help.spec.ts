@@ -1,4 +1,5 @@
-import { expect, test, type Locator, type Page } from '@playwright/test';
+import { expect, test } from './mock-maps';
+import { type Locator, type Page } from '@playwright/test';
 
 const web = process.env.REHOP_TEST_WEB ?? 'http://localhost:3000';
 
