@@ -35,7 +35,10 @@ def create(client, scenario):
 
 
 def proposal(client, now, scenario):
-    state = create(client, scenario).raise_for_status().json()
+    response = create(client, scenario)
+    assert response.status_code == 201
+    assert response.headers["Cache-Control"] == "no-store"
+    state = response.json()
     assert re.fullmatch(r"journey_[a-f0-9]{12}", state["id"])
     url = f"/api/v1/journeys/{state['id']}"
     client.post(
@@ -104,7 +107,14 @@ def test_hosted_demo_recovery(hosted_api, scenario):
 
 def test_hosted_demo_gate_and_listing(hosted_api, monkeypatch):
     client, _ = hosted_api
-    assert [item["id"] for item in client.get("/api/v1/demo/scenarios").json()] == [
+    response = client.get("/api/v1/demo/scenarios")
+    assert response.status_code == 200
+    assert response.headers["Cache-Control"] == "no-store"
+    # The same real middleware must still reject the legacy in-memory runner.
+    blocked = client.post("/api/v1/scenarios/S13/run")
+    assert blocked.status_code == 404
+    assert blocked.json()["error"]["code"] == "ROUTE_UNAVAILABLE"
+    assert [item["id"] for item in response.json()] == [
         "S01",
         "S03",
         "S13",
