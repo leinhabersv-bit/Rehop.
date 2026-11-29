@@ -186,7 +186,8 @@ export default function JourneyPanel({ id }: { id: string }) {
   const bookedQuote = data.quotes.find((quote) => quote.quote_id === ride?.quote_id);
   if (destination.arrived && !playback.isPending) {
     return <TripCompleted journeyId={data.id} pickup={data.pickup} dropoff={data.dropoff} fare={bookedQuote?.estimated_fare_inr}
-      route={destination.route.data} loading={destination.route.isPending && destination.route.isFetching} />;
+      route={destination.route.data} loading={destination.route.isPending && destination.route.isFetching}
+      recovered={stream.events.some(event => event.type === 'RECOVERY_SUCCEEDED')} />;
   }
 
   const cancellationFee = data.cancellation_fee_notice?.potential_fee_upper_bound_inr ?? (
@@ -252,6 +253,53 @@ export default function JourneyPanel({ id }: { id: string }) {
     </section>
   );
 
+  const recoveryFirst = showRecovery && !boarded && (reconciling || !!(backup && ride) ||
+    latestRecovery?.type === 'RECOVERY_SUCCEEDED');
+  const pickupGain = backup && ride ? Math.floor((ride.eta_sec - backup.pickup_eta_sec) / 60) : 0;
+  const recoveryPanel = (showRecovery || driverMessage) && <section className={`panel stack ${styles.card}`} aria-labelledby="recovery-title">
+    <div className={styles.cardHeading}>
+      <h2 ref={recoveryHeading} id="recovery-title" tabIndex={-1}><ShieldCheck size={20} aria-hidden="true" /> Pickup protection</h2>
+      {showRecovery && risk && !done && !reconciling && <span className={`badge ${risk.band === 'HIGH' ? 'high' : risk.band === 'LOW' ? 'low' : ''}`}>{readable(risk.band)} risk</span>}
+    </div>
+    {showRecovery && status && <div className={done || reconciling ? 'inline-note' : styles.recoveryNotice} role="status">{status}</div>}
+    {showRecovery && backup && ride && (
+      <div className={`stack ${styles.backup}`}>
+        <div>
+          <h3 className="text-lg font-extrabold">Backup ride available</h3>
+          {pickupGain > 0 && <p className="text-sm font-bold text-[#173ed7]">
+            Estimated pickup is {pickupGain} {pickupGain === 1 ? 'minute' : 'minutes'} sooner.
+          </p>}
+        </div>
+        <dl className={styles.options}>
+          <div>
+            <dt>Current · {providerName[ride.provider]}</dt>
+            <dd>{bookedQuote && `₹${bookedQuote.estimated_fare_inr} estimated · `}{minutes(ride.eta_sec)} min to pickup</dd>
+          </div>
+          <div>
+            <dt>Backup · {providerName[backup.provider]}</dt>
+            <dd>₹{backup.estimated_fare_inr} estimated · {minutes(backup.pickup_eta_sec)} min to pickup</dd>
+          </div>
+        </dl>
+        {data.cancellation_fee_notice && <p className={styles.warning}>Possible fee if you switch · Up to ₹{data.cancellation_fee_notice.potential_fee_upper_bound_inr}</p>}
+        <div className="button-row">
+          <button id="review-switch" className="btn scroll-mt-24" disabled={!canApprove} onClick={() => setReviewed(data)}>Review switch &amp; fee</button>
+          <button className="btn ghost" disabled={!canApprove} onClick={() => void act('Recording your choice…', () => api.approve(id, false, data.version))}>Keep waiting</button>
+        </div>
+        <p className="helper">Your current ride stays active while you decide. Ride &amp; Seek rechecks the backup before switching.</p>
+      </div>
+    )}
+    {driverMessage && <DriverMessageCard message={driverMessage} />}
+    {showRecovery && risk && risk.band !== 'LOW' && !done && !reconciling && (
+      <div className="inline-note">
+        <strong>{risk.band === 'UNKNOWN' ? 'Pickup risk is uncertain' : `Pickup risk ${risk.score_0_100}/100`}</strong>
+        <p>{risk.explanation}</p>
+      </div>
+    )}
+    {showRecovery && (!risk || risk.band === 'LOW') && !status && <p className="muted">{ride ? 'Watching for pickup delays and driver cancellations.' : 'Pickup monitoring begins when a provider confirms a ride.'}</p>}
+    {showRecovery && action && <p role="status" className="helper">{action}</p>}
+    {showRecovery && error && <p role="alert" className="error">{error}</p>}
+  </section>;
+
   return (
     <>
       {reviewed && !reconciling && (
@@ -281,6 +329,7 @@ export default function JourneyPanel({ id }: { id: string }) {
           <button className="btn secondary" disabled={query.isFetching} onClick={() => void query.refetch()}>Refresh status</button>
         </div>
       )}
+      {recoveryFirst && <div className="mb-4 sm:mb-5">{recoveryPanel}</div>}
       <div className={styles.columns}>
           <section className={styles.pickupCard} aria-labelledby="progress-title">
             <div className={styles.pickupHeader}>
@@ -320,9 +369,6 @@ export default function JourneyPanel({ id }: { id: string }) {
                 {error && <p role="alert" className="error">{error}</p>}
               </>
             ) : <p className={styles.pickupStatus}>{pickupStatus}</p>}
-            {backup && ride && <p>
-              Your current ride stays active while you decide. <a href="#review-switch" className="font-bold text-[#ffcbab] underline underline-offset-4">Jump to backup review</a>
-            </p>}
             {ride?.state === 'DRIVER_ARRIVED' && !done && <div className="button-row">
               <button id="confirm-boarding" className="btn scroll-mt-24" disabled={!canBoard} onClick={() => void act('Confirming boarding…', () => api.confirmPickup(id, data.version))}>Confirm boarding</button>
             </div>}
@@ -361,44 +407,7 @@ export default function JourneyPanel({ id }: { id: string }) {
           </section>
 
         <div className={styles.trackColumn}>
-          {(showRecovery || driverMessage) && <section className={`panel stack ${styles.card}`} aria-labelledby="recovery-title">
-            <div className={styles.cardHeading}>
-              <h2 ref={recoveryHeading} id="recovery-title" tabIndex={-1}><ShieldCheck size={20} aria-hidden="true" /> Pickup protection</h2>
-              {showRecovery && risk && !done && !reconciling && <span className={`badge ${risk.band === 'HIGH' ? 'high' : risk.band === 'LOW' ? 'low' : ''}`}>{readable(risk.band)} risk</span>}
-            </div>
-            {driverMessage && <DriverMessageCard message={driverMessage} />}
-            {showRecovery && status && <div className={done || reconciling ? 'inline-note' : styles.recoveryNotice} role="status">{status}</div>}
-            {showRecovery && risk && risk.band !== 'LOW' && !done && !reconciling && (
-              <div className="inline-note">
-                <strong>{risk.band === 'UNKNOWN' ? 'Pickup risk is uncertain' : `Pickup risk ${risk.score_0_100}/100`}</strong>
-                <p>{risk.explanation}</p>
-              </div>
-            )}
-            {showRecovery && (!risk || risk.band === 'LOW') && !status && <p className="muted">{ride ? 'Watching for pickup delays and driver cancellations.' : 'Pickup monitoring begins when a provider confirms a ride.'}</p>}
-            {showRecovery && backup && ride && (
-              <div className={`stack ${styles.backup}`}>
-                <p className="helper">Your current ride stays active until you approve a switch and the provider confirms cancellation.</p>
-                <dl className={styles.options}>
-                  <div>
-                    <dt>Current · {providerName[ride.provider]}</dt>
-                    <dd>{bookedQuote && `₹${bookedQuote.estimated_fare_inr} estimated · `}{minutes(ride.eta_sec)} min to pickup</dd>
-                  </div>
-                  <div>
-                    <dt>Backup · {providerName[backup.provider]}</dt>
-                    <dd>₹{backup.estimated_fare_inr} estimated · {minutes(backup.pickup_eta_sec)} min to pickup</dd>
-                  </div>
-                </dl>
-                {data.cancellation_fee_notice && <p className={styles.warning}>Possible fee if you switch · Up to ₹{data.cancellation_fee_notice.potential_fee_upper_bound_inr}</p>}
-                <p className="helper">This quote is subject to a fresh provider check. It does not hold a ride.</p>
-                <div className="button-row">
-                  <button id="review-switch" className="btn scroll-mt-24" disabled={!canApprove} onClick={() => setReviewed(data)}>Review switch &amp; fee</button>
-                  <button className="btn ghost" disabled={!canApprove} onClick={() => void act('Recording your choice…', () => api.approve(id, false, data.version))}>Keep waiting</button>
-                </div>
-              </div>
-            )}
-            {showRecovery && action && <p role="status" className="helper">{action}</p>}
-            {showRecovery && error && <p role="alert" className="error">{error}</p>}
-          </section>}
+          {!recoveryFirst && recoveryPanel}
 
           {canAct && ride && (
             <section aria-label="Manage ride" className="rounded-2xl border border-[#d9dce9] bg-[#fffdf8] p-4">

@@ -94,13 +94,14 @@ export default function DestinationTracking({ pickup, dropoff, progress, control
   );
 }
 
-export function TripCompleted({ journeyId, pickup, dropoff, fare, route, loading }: {
+export function TripCompleted({ journeyId, pickup, dropoff, fare, route, loading, recovered }: {
   journeyId: string;
   pickup: Location;
   dropoff: Location;
   fare?: number;
   route?: DrivingRoute;
   loading: boolean;
+  recovered: boolean;
 }) {
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
@@ -125,6 +126,7 @@ export function TripCompleted({ journeyId, pickup, dropoff, fare, route, loading
         </div>
         <h1 id="trip-completed" ref={heading} tabIndex={-1} className="scroll-mt-24 text-3xl font-black tracking-tight !text-[#fffdf8] focus:outline-none sm:text-4xl">Trip completed</h1>
         <p className="mt-2 break-words text-sm leading-relaxed text-[#dce5ff]">You’ve arrived at <strong className="text-white">{dropoff.label}</strong>.</p>
+        {recovered && <p className="mt-3 text-sm font-bold text-[#ffcbab]">Pickup recovered · A replacement ride got you here.</p>}
       </header>
 
       <div className="grid gap-5 p-5 sm:p-8">

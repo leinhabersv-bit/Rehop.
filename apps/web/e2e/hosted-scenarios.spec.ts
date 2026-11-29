@@ -11,6 +11,8 @@ for (const width of [390, 1366]) {
       await page.goto(`${web}/book`);
       const picker = page.getByLabel('Pickup scenario');
       await expect(picker.locator('option:not(:disabled)')).toHaveCount(5);
+      await expect(page.getByRole('link', { name: 'See practice scenarios' })).toBeInViewport();
+      await expect(page.getByRole('button', { name: 'Find my ride' })).toBeInViewport({ ratio: 1 });
       await picker.selectOption(scenario);
 
       const creation = page.waitForResponse(response => response.request().method() === 'POST' &&
@@ -41,7 +43,11 @@ for (const width of [390, 1366]) {
         expect((await playing.request().allHeaders())['x-ride-rider']).toBe(rider);
         expect(await playing.json()).toMatchObject({ speed: 20, playing: true });
         await expect(page).toHaveURL(`${web}/journey/${initial.id}`);
-        await page.getByRole('button', { name: 'Review switch & fee' }).click({ timeout: 30_000 });
+        const review = page.getByRole('button', { name: 'Review switch & fee' });
+        await expect(review).toBeVisible({ timeout: 30_000 });
+        await expect(review).toBeInViewport({ ratio: 1 });
+        await expect(page.getByRole('heading', { name: 'Backup ride available' })).toBeInViewport();
+        await review.click();
         if (scenario === 'S13') {
           const card = page.getByRole('region', { name: 'Driver message' });
           await expect(card.getByText('Driver wants you to cancel')).toBeVisible();
