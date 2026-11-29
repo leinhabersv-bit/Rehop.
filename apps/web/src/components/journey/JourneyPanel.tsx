@@ -212,7 +212,7 @@ export default function JourneyPanel({ id }: { id: string }) {
   const speedControls = (
     <section aria-label={playbackLabel} className="mb-4 grid gap-2 rounded-xl border border-white/20 bg-white/10 p-3">
       <p className="text-sm font-bold">{playbackLabel}</p>
-      <div className="grid grid-cols-2 items-stretch gap-2 sm:flex sm:flex-wrap">
+      <div data-help="speed" className="grid grid-cols-2 items-stretch gap-2 sm:flex sm:flex-wrap">
         <button type="button" aria-label={`Fast-forward ${boarded ? 'trip' : 'pickup'} · 20×`} aria-pressed={speed === 20}
           className="btn secondary !min-h-11 !px-2 !py-2 !text-xs sm:!px-4 sm:!text-sm"
           disabled={!!action || query.isError || playback.isPending} onClick={() => playback.mutate(20)}>Fast-forward · 20×</button>
@@ -227,12 +227,12 @@ export default function JourneyPanel({ id }: { id: string }) {
       </p>
       {canPractice && (
         <div className="mt-1 grid gap-2 border-t border-white/20 pt-3">
-          <button type="button" className="btn secondary !min-h-11" disabled={!!action || playback.isPending || query.isError}
+          <button data-help="skip-ride" type="button" className="btn secondary !min-h-11" disabled={!!action || playback.isPending || query.isError}
             onClick={() => applyPractice(boarded ? 'dropoff' : 'pickup', boarded ? 'Going to drop-off…' : 'Bringing the driver to pickup…')}>
             {boarded ? 'Skip to drop-off' : 'Skip to pickup'}
           </button>
           {!boarded && <details>
-            <summary className="min-h-11 cursor-pointer py-3 text-sm font-semibold">Simulate a pickup problem</summary>
+            <summary data-help="simulate" className="min-h-11 cursor-pointer py-3 text-sm font-semibold">Simulate a pickup problem</summary>
             <div className="grid gap-2 sm:grid-cols-2">
               <button type="button" className="btn secondary !min-h-11 !px-2 text-xs sm:text-sm"
                 disabled={!!action || playback.isPending || query.isError}
@@ -325,7 +325,7 @@ export default function JourneyPanel({ id }: { id: string }) {
               controls={(data.arrives_at || (practiceAvailable && data.boarded_at)) && speedControls} /> : ride && (
               <>
                 <div className={styles.pickupTracking}>
-                  <dl className={styles.stats}>
+                  <dl data-help="pickup-eta" className={styles.stats}>
                     <div><dt>Driver to pickup</dt><dd>{
                       ride.state === 'DRIVER_ARRIVED' ? 'At pickup' :
                       ride.state === 'IN_PROGRESS' ? 'Boarded' :

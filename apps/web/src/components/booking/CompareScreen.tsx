@@ -235,6 +235,7 @@ export function CompareScreen() {
       <header className="mb-5 space-y-3 max-sm:mb-3">
         <button
           type="button"
+          data-help="edit-trip"
           onClick={() => router.push(editTrip)}
           className="inline-flex min-h-10 items-center gap-2 rounded-lg text-sm font-bold text-[#475673] hover:text-[#171b37] focus-visible:outline-2 focus-visible:outline-[#B9FF45]"
         >
@@ -305,6 +306,7 @@ export function CompareScreen() {
               variant="primary"
               size="lg"
               fullWidth
+              data-help={canBook && recommended && !refreshQuotes && !attempt ? 'book-ride' : undefined}
               loading={isBooking}
               loadingText="Confirming simulated ride…"
               disabled={canBook && !attempt && (isFetching || (!!recommended && !!error))}

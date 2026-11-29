@@ -164,7 +164,7 @@ export function LocationInput({
   availableLocations = DEFAULT_LOCATIONS,
 }: LocationInputProps) {
   return (
-    <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-1.5 sm:gap-3 sm:rounded-2xl sm:border sm:border-[#d9dbe7] sm:bg-[#edf1ff] sm:p-3">
+    <div data-help="locations" className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-1.5 sm:gap-3 sm:rounded-2xl sm:border sm:border-[#d9dbe7] sm:bg-[#edf1ff] sm:p-3">
       <div className="grid min-w-0 gap-2">
         <PlaceField pickup label="Pickup location" value={pickup} locations={availableLocations} onChange={onPickupChange} onSelect={onPickupSelect} />
         <PlaceField label="Destination" value={dropoff} locations={availableLocations} onChange={onDropoffChange} onSelect={onDropoffSelect} />
