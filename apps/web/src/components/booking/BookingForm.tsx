@@ -12,6 +12,7 @@ import { LocationInput } from './LocationInput';
 import { TripRoute } from './TripRoute';
 import { AiRequestInput, type ParsedIntentResult } from './AiRequestInput';
 import { IntentReviewCard } from './IntentReviewCard';
+import { friendlyScenario } from './scenario-copy';
 
 export interface BookingFormProps {
   initialPickup?: string | Location;
@@ -68,7 +69,7 @@ export function BookingForm({
     staleTime: 60_000,
     retry: false,
   });
-  const demoOptions = scenarios.data?.filter(option => option.id !== 'S01') ?? [];
+  const demoOptions = scenarios.data?.filter(option => option.id !== 'S01').map(friendlyScenario) ?? [];
   const selectedScenario = demoOptions.find(option => option.id === scenarioId);
 
   // Form states
@@ -168,7 +169,7 @@ export function BookingForm({
   return (
     <div className={`mx-auto flex w-full max-w-6xl flex-col gap-4 max-sm:gap-3 ${className}`}>
       <details className="rounded-2xl border border-[#dedce9] bg-[#f0edff] px-4 py-3 text-[#382b70] max-sm:px-3 max-sm:py-0 max-sm:open:pb-3 lg:w-[min(100%,32rem)]">
-        <summary className="cursor-pointer rounded-md py-1 text-sm font-bold max-sm:min-h-11 max-sm:py-3">Describe your trip with AI</summary>
+        <summary data-help="describe-trip" className="cursor-pointer rounded-md py-1 text-sm font-bold max-sm:min-h-11 max-sm:py-3">Describe your trip with AI</summary>
         <div className="mt-3"><AiRequestInput onIntentParsed={handleIntentParsed} /></div>
       </details>
 
@@ -202,7 +203,7 @@ export function BookingForm({
             }}
             availableLocations={availableLocations}
           />
-          <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[#d9dbe7] bg-[#f4f6ff] p-3">
+          <div data-help="fare-limit" className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[#d9dbe7] bg-[#f4f6ff] p-3">
             <div>
               <label htmlFor="max-fare" className="block text-sm font-extrabold text-[#171b37]">Max fare (₹)</label>
               <p id="max-fare-detail" className="text-xs text-[#475673]">Applies to your ride and any replacement.</p>
@@ -211,7 +212,7 @@ export function BookingForm({
               aria-describedby="max-fare-detail" value={maxFare} onChange={(event) => setMaxFare(event.target.value)}
               className="min-h-11 w-28 rounded-xl border border-[#a5b4d4] bg-white px-3 text-base font-bold text-[#171b37] focus-visible:outline-2 focus-visible:outline-[#173ed7]" />
           </div>
-          <label className="flex cursor-pointer items-center gap-3 rounded-2xl border border-[#dedce9] bg-[#f0edff] p-3 text-[#382b70]">
+          <label data-help="auto-rebook" className="flex cursor-pointer items-center gap-3 rounded-2xl border border-[#dedce9] bg-[#f0edff] p-3 text-[#382b70]">
             <input type="checkbox" role="switch" checked={autoRebook} onChange={(event) => setAutoRebook(event.target.checked)}
               className="size-5 shrink-0 accent-[#563580]" aria-describedby="auto-rebook-detail" />
             <span>
@@ -221,7 +222,7 @@ export function BookingForm({
           </label>
           <details open={scenarioOpen} onToggle={event => setScenarioOpen(event.currentTarget.open)}
             className="rounded-2xl border border-[#d9dbe7] bg-[#f4f6ff] px-3 text-[#171b37]">
-            <summary className="min-h-11 cursor-pointer py-3 text-sm font-bold">
+            <summary data-help="scenario" className="min-h-11 cursor-pointer py-3 text-sm font-bold">
               Try a scenario{selectedScenario && <span className="ml-2 text-xs font-medium text-[#475673]">· {selectedScenario.title}</span>}
             </summary>
             <div className="grid gap-2 pb-3">
@@ -245,7 +246,7 @@ export function BookingForm({
 
         <div className="min-w-0 lg:col-start-1 lg:row-start-2">
           {validationError && <p role="alert" className="mb-2 px-2 text-sm font-semibold text-[#a42644]">{validationError}</p>}
-          <Button type="submit" fullWidth size="lg" disabled={!locationData || !!parsedIntent || navigating || (scenarioId !== 'S01' && !selectedScenario)} loading={busy || navigating} loadingText="Finding rides…" rightIcon={<ArrowRight size={18} aria-hidden="true" />}>
+          <Button data-help="find-ride" type="submit" fullWidth size="lg" disabled={!locationData || !!parsedIntent || navigating || (scenarioId !== 'S01' && !selectedScenario)} loading={busy || navigating} loadingText="Finding rides…" rightIcon={<ArrowRight size={18} aria-hidden="true" />}>
             Find my ride
           </Button>
         </div>

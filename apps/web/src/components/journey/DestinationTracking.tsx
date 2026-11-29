@@ -70,7 +70,7 @@ export default function DestinationTracking({ pickup, dropoff, progress, control
   const showMap = result?.provider === 'google' && result.coordinates.length >= 2;
   return (
     <div className={`ride-stage ${styles.pickupTracking}`}>
-      <dl className={styles.stats}>
+      <dl data-help="destination-eta" className={styles.stats}>
         <div><dt>Arrival ETA</dt><dd>{trip ? formatDrivingDuration(trip.remainingSeconds) : '—'}</dd></div>
         <div><dt>Remaining distance</dt><dd>{trip ? formatDrivingDistance(trip.remainingMeters) : '—'}</dd></div>
       </dl>

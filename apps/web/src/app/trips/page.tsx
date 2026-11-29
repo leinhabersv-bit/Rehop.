@@ -18,7 +18,7 @@ export default function TripsPage() {
   const [feedback, setFeedback] = useState('');
 
   return <div className="mx-auto max-w-3xl">
-    <h1 className="mb-2 text-4xl font-black tracking-tight sm:text-5xl">Your rides</h1>
+    <h1 data-help="history" className="mb-2 text-4xl font-black tracking-tight sm:text-5xl">Your rides</h1>
     <p className="mb-6 text-[#43536b]">Bookings made on this device.</p>
     {feedback && <p role="status" className="mb-3 text-sm text-[#43536b]">{feedback}</p>}
     {entries.length === 0 ? (
@@ -43,7 +43,7 @@ export default function TripsPage() {
                 <div className="min-w-0 break-words"><strong>{label}</strong><p className="mt-1 text-sm text-[#43536b]">{arrived ? 'Arrived' : status[ride.state] ?? 'View ride status'}</p></div>
                 <ArrowUpRight size={18} className="shrink-0 text-[#173ed7]" aria-hidden="true" />
               </Link> : query.isPending ? <p className="flex-1" role="status">Loading ride status…</p> : <p className="flex-1">{label}.</p>}
-              {removable && deleting !== id && <button type="button" aria-label={`Delete ride: ${label}`} onClick={() => { setDeleting(id); setFeedback(''); }}
+              {removable && deleting !== id && <button data-help="delete-ride" type="button" aria-label={`Delete ride: ${label}`} onClick={() => { setDeleting(id); setFeedback(''); }}
                 className="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-xl border border-[#e7cdd6] px-2.5 text-xs font-bold text-[#8c3651] hover:bg-[#fff2f6]">
                 <Trash2 size={15} aria-hidden="true" /> <span className="max-sm:sr-only">Delete</span>
               </button>}

@@ -13,6 +13,7 @@ import PickupApproach from './PickupApproach';
 import { useActiveRide } from './ActiveRide';
 import DestinationTracking, { TripCompleted, useDestinationProgress } from './DestinationTracking';
 import { pickupActivity } from './pickup-activity';
+import { DriverMessageCard } from './DriverMessageCard';
 import styles from './journey.module.css';
 
 const finished = new Set(['PICKUP_CONFIRMED', 'EXHAUSTED', 'USER_CANCELLED']);
@@ -120,6 +121,10 @@ export default function JourneyPanel({ id }: { id: string }) {
       queryClient.setQueryData<Journey>(queryKey, (current) =>
         current && current.version > updated.version ? current : updated);
     } catch (failure) {
+      if (failure instanceof ApiError && failure.code === 'JOURNEY_NOT_OWNED') {
+        setError(failure.message);
+        return;
+      }
       // A lost response may have followed a committed action. Read status without replaying the action.
       const result = await query.refetch();
       const detail = failure instanceof Error ? failure.message : 'Request failed.';
@@ -189,7 +194,8 @@ export default function JourneyPanel({ id }: { id: string }) {
   );
   const latestRecovery = stream.events.findLast((event) => recoveryEvents.has(event.type));
   const status = reconciling ? reconciliationMessage : recoveryStatus(data, latestRecovery);
-  const { timeline, progress, stalled, startDistance } = pickupActivity(stream.events, ride);
+  const { timeline, progress, stalled, startDistance, driverMessage } = pickupActivity(stream.events, ride);
+  const showRecovery = !cancelledPickup && !replacementFailed;
   const positionStalled = stalled && risk?.band !== 'UNKNOWN' && !query.isError;
   const pickupStatus = ride && (data.state === 'MONITORING' || data.state === 'AWAITING_APPROVAL')
     ? positionStalled ? 'Driver paused' : rideLabels[ride.state] ?? readable(ride.state)
@@ -206,7 +212,7 @@ export default function JourneyPanel({ id }: { id: string }) {
   const speedControls = (
     <section aria-label={playbackLabel} className="mb-4 grid gap-2 rounded-xl border border-white/20 bg-white/10 p-3">
       <p className="text-sm font-bold">{playbackLabel}</p>
-      <div className="grid grid-cols-2 items-stretch gap-2 sm:flex sm:flex-wrap">
+      <div data-help="speed" className="grid grid-cols-2 items-stretch gap-2 sm:flex sm:flex-wrap">
         <button type="button" aria-label={`Fast-forward ${boarded ? 'trip' : 'pickup'} · 20×`} aria-pressed={speed === 20}
           className="btn secondary !min-h-11 !px-2 !py-2 !text-xs sm:!px-4 sm:!text-sm"
           disabled={!!action || query.isError || playback.isPending} onClick={() => playback.mutate(20)}>Fast-forward · 20×</button>
@@ -215,17 +221,18 @@ export default function JourneyPanel({ id }: { id: string }) {
       </div>
       <p role="status" className="text-sm text-[#e4eaff]">
         {playback.isPending ? 'Changing playback speed…' : playback.isError ?
-          (playback.error instanceof ApiError && playback.error.code === 'PLAYBACK_CATCHING_UP' ? playback.error.message : 'Couldn’t change playback speed. Try again.') :
+          (playback.error instanceof ApiError && ['PLAYBACK_CATCHING_UP', 'JOURNEY_NOT_OWNED'].includes(playback.error.code)
+            ? playback.error.message : 'Couldn’t change playback speed. Try again.') :
           speed ? `${boarded ? 'Trip' : 'Pickup'} running at ${speed}×.` : 'Speeds up pickup. Confirm boarding when you’re in.'}
       </p>
       {canPractice && (
         <div className="mt-1 grid gap-2 border-t border-white/20 pt-3">
-          <button type="button" className="btn secondary !min-h-11" disabled={!!action || playback.isPending || query.isError}
+          <button data-help="skip-ride" type="button" className="btn secondary !min-h-11" disabled={!!action || playback.isPending || query.isError}
             onClick={() => applyPractice(boarded ? 'dropoff' : 'pickup', boarded ? 'Going to drop-off…' : 'Bringing the driver to pickup…')}>
             {boarded ? 'Skip to drop-off' : 'Skip to pickup'}
           </button>
           {!boarded && <details>
-            <summary className="min-h-11 cursor-pointer py-3 text-sm font-semibold">Simulate a pickup problem</summary>
+            <summary data-help="simulate" className="min-h-11 cursor-pointer py-3 text-sm font-semibold">Simulate a pickup problem</summary>
             <div className="grid gap-2 sm:grid-cols-2">
               <button type="button" className="btn secondary !min-h-11 !px-2 text-xs sm:text-sm"
                 disabled={!!action || playback.isPending || query.isError}
@@ -318,7 +325,7 @@ export default function JourneyPanel({ id }: { id: string }) {
               controls={(data.arrives_at || (practiceAvailable && data.boarded_at)) && speedControls} /> : ride && (
               <>
                 <div className={styles.pickupTracking}>
-                  <dl className={styles.stats}>
+                  <dl data-help="pickup-eta" className={styles.stats}>
                     <div><dt>Driver to pickup</dt><dd>{
                       ride.state === 'DRIVER_ARRIVED' ? 'At pickup' :
                       ride.state === 'IN_PROGRESS' ? 'Boarded' :
@@ -349,20 +356,21 @@ export default function JourneyPanel({ id }: { id: string }) {
           </section>
 
         <div className={styles.trackColumn}>
-          {!cancelledPickup && !replacementFailed && <section className={`panel stack ${styles.card}`} aria-labelledby="recovery-title">
+          {(showRecovery || driverMessage) && <section className={`panel stack ${styles.card}`} aria-labelledby="recovery-title">
             <div className={styles.cardHeading}>
               <h2 ref={recoveryHeading} id="recovery-title" tabIndex={-1}><ShieldCheck size={20} aria-hidden="true" /> Pickup protection</h2>
-              {risk && !done && !reconciling && <span className={`badge ${risk.band === 'HIGH' ? 'high' : risk.band === 'LOW' ? 'low' : ''}`}>{readable(risk.band)} risk</span>}
+              {showRecovery && risk && !done && !reconciling && <span className={`badge ${risk.band === 'HIGH' ? 'high' : risk.band === 'LOW' ? 'low' : ''}`}>{readable(risk.band)} risk</span>}
             </div>
-            {status && <div className={done || reconciling ? 'inline-note' : styles.recoveryNotice} role="status">{status}</div>}
-            {risk && risk.band !== 'LOW' && !done && !reconciling && (
+            {driverMessage && <DriverMessageCard message={driverMessage} />}
+            {showRecovery && status && <div className={done || reconciling ? 'inline-note' : styles.recoveryNotice} role="status">{status}</div>}
+            {showRecovery && risk && risk.band !== 'LOW' && !done && !reconciling && (
               <div className="inline-note">
                 <strong>{risk.band === 'UNKNOWN' ? 'Pickup risk is uncertain' : `Pickup risk ${risk.score_0_100}/100`}</strong>
                 <p>{risk.explanation}</p>
               </div>
             )}
-            {(!risk || risk.band === 'LOW') && !status && <p className="muted">{ride ? 'Watching for pickup delays and driver cancellations.' : 'Pickup monitoring begins when a provider confirms a ride.'}</p>}
-            {backup && ride && (
+            {showRecovery && (!risk || risk.band === 'LOW') && !status && <p className="muted">{ride ? 'Watching for pickup delays and driver cancellations.' : 'Pickup monitoring begins when a provider confirms a ride.'}</p>}
+            {showRecovery && backup && ride && (
               <div className={`stack ${styles.backup}`}>
                 <p className="helper">Your current ride stays active until you approve a switch and the provider confirms cancellation.</p>
                 <dl className={styles.options}>
@@ -383,8 +391,8 @@ export default function JourneyPanel({ id }: { id: string }) {
                 </div>
               </div>
             )}
-            {action && <p role="status" className="helper">{action}</p>}
-            {error && <p role="alert" className="error">{error}</p>}
+            {showRecovery && action && <p role="status" className="helper">{action}</p>}
+            {showRecovery && error && <p role="alert" className="error">{error}</p>}
           </section>}
 
           {canAct && ride && (

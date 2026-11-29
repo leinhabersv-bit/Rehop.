@@ -83,7 +83,7 @@ export function TripRoute({ pickup, dropoff, hideGoogleMap = false }: { pickup: 
 
   return (
     <section aria-labelledby={titleId} className="min-w-0 overflow-hidden rounded-2xl border border-[#d9dbe7] bg-white">
-      <div className="grid gap-3 bg-[#f4f6ff] p-3 max-sm:gap-2.5 sm:p-4">
+      <div data-help="trip-timing" className="grid gap-3 bg-[#f4f6ff] p-3 max-sm:gap-2.5 sm:p-4">
         <div className="flex min-w-0 items-start gap-2.5">
           <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-[#173ed7] text-white">
             <Route size={17} aria-hidden="true" />
@@ -132,7 +132,7 @@ export function TripRoute({ pickup, dropoff, hideGoogleMap = false }: { pickup: 
         <>
           {hasInlineMap && (!isGoogle || !hideGoogleMap) && <Map coordinates={result.coordinates} pickup={pickup} dropoff={dropoff} />}
           {(!isGoogle || result.trafficAware) && (
-            <div className="flex flex-wrap items-center gap-x-2 border-t border-[#d9dbe7] bg-[#f4f6ff] px-3 text-xs font-bold text-[#173ed7] sm:px-4">
+            <div data-help="route-tools" className="flex flex-wrap items-center gap-x-2 border-t border-[#d9dbe7] bg-[#f4f6ff] px-3 text-xs font-bold text-[#173ed7] sm:px-4">
               {!isGoogle && (
                 <button type="button" onClick={() => void copyReport()} className="inline-flex min-h-11 items-center gap-1.5 rounded-lg px-2 motion-safe:transition-colors hover:bg-white sm:min-h-9">
                   <Clipboard size={14} aria-hidden="true" /> Copy timing report

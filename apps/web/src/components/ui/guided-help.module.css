@@ -1,0 +1,50 @@
+.dialog {
+  position: fixed;
+  inset: 0;
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  overflow: hidden;
+  overscroll-behavior: none;
+  border: 0;
+  background: transparent;
+}
+
+.dialog::backdrop {
+  background: transparent;
+}
+
+.spotlight {
+  position: fixed;
+  box-sizing: border-box;
+  border: 2px solid #ffcbab;
+  border-radius: 12px;
+  box-shadow: 0 0 0 200vmax rgb(13 20 51 / 74%);
+  pointer-events: none;
+}
+
+.card {
+  position: fixed;
+  right: auto;
+  bottom: 12px;
+  left: 12px;
+  width: min(350px, calc(100% - 24px));
+  max-height: calc(100dvh - 24px);
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  border: 1px solid #d9dbe7;
+  border-radius: 18px;
+  padding: 0 14px 14px;
+  background: #fffdf8;
+  color: #171b37;
+  box-shadow: 0 12px 30px rgb(13 20 51 / 28%);
+}
+
+.copy {
+  overflow: auto;
+  overscroll-behavior: contain;
+}

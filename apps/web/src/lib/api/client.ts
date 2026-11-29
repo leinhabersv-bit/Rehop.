@@ -53,6 +53,9 @@ async function parseJson<T>(response: Response): Promise<T> {
   if (!response.ok) {
     const err = data as { error?: { code?: string; message?: string }; detail?: string | { msg?: string }[] };
     const code = err?.error?.code || `HTTP_${response.status}`;
+    if (code === 'JOURNEY_NOT_OWNED') {
+      throw new ApiError(code, 'This ride belongs to another session. Book a new ride to try the demo.', response.status);
+    }
     if (response.status === 409 && code === 'PLAYBACK_CATCHING_UP') {
       throw new ApiError(code, 'Ride playback is catching up. Please wait a moment and try again.', response.status);
     }
@@ -81,7 +84,7 @@ async function json<T>(path: string, options?: RequestInit): Promise<T> {
 const post = <T>(path: string, body: unknown) =>
   json<T>(path, { method: 'POST', body: JSON.stringify(body) });
 
-type DemoScenario = { id: string; title: string; one_line_description: string };
+export type DemoScenario = { id: string; title: string; one_line_description: string };
 export type PracticeAction = 'pickup' | 'dropoff' | 'stall' | 'driver_cancel';
 
 export const api = {

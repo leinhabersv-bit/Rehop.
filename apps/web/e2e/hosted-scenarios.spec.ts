@@ -43,7 +43,12 @@ for (const width of [390, 1366]) {
         expect(await playing.json()).toMatchObject({ speed: 20, playing: true });
         await expect(page).toHaveURL(`${web}/journey/${initial.id}`);
         await page.getByRole('button', { name: 'Review switch & fee' }).click({ timeout: 30_000 });
-        if (scenario === 'S13') await expect(page.getByText('Driver message suggests cancelling')).toBeVisible();
+        if (scenario === 'S13') {
+          const card = page.getByRole('region', { name: 'Driver message' });
+          await expect(card.getByText('Driver wants you to cancel')).toBeVisible();
+          await expect(page.getByRole('complementary', { name: 'Ride activity' })
+            .getByText('Driver wants you to cancel')).toBeVisible();
+        }
         const approval = page.getByRole('dialog').getByRole('button', { name: 'Approve switch' });
         const reviewing: Journey = await (await request.get(journey, { headers })).json();
         // Cross several 20× ticks to prove the offer stays valid while the dialog is open.

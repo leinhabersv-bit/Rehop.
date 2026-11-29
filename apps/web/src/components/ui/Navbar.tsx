@@ -5,6 +5,7 @@ import { useSyncExternalStore } from 'react';
 import { ArrowLeft, ArrowRight, ArrowUpRight, CalendarPlus, CarFront, House } from 'lucide-react';
 import { usePathname } from 'next/navigation';
 import { useActiveRide } from '@/components/journey/ActiveRide';
+import { GuidedHelp } from './GuidedHelp';
 
 interface BrowserNavigation extends EventTarget {
   readonly canGoBack: boolean;
@@ -60,9 +61,12 @@ export function Navbar() {
     <>
       <header className="sticky top-0 z-50 border-b border-[#d9dbe7] bg-[#fff9f0]/95 backdrop-blur">
         <div className="mx-auto grid h-14 max-w-7xl grid-cols-[minmax(0,1fr)_auto] grid-rows-1 items-center gap-x-0.5 px-3 sm:h-16 sm:grid-cols-[1fr_auto_1fr] sm:grid-rows-1 sm:gap-3 sm:px-8">
-          {(showStandardNav || active) ? <Link href={home.href} aria-label="RIDE & SEEK home" className={brandClass}>{brand}</Link> :
-            <span className={brandClass}>{brand}</span>}
-          {showStandardNav && <nav aria-label="Page navigation" className="col-start-2 row-start-1 flex items-center rounded-xl text-xs text-[#171b37] sm:col-span-1 sm:border sm:border-[#e0d9d1] sm:bg-[#fffdf8] sm:gap-1 sm:p-0.5 sm:text-sm">
+          <div className="col-start-1 row-start-1 flex min-w-0 items-center gap-1 sm:gap-3">
+            {(showStandardNav || active) ? <Link href={home.href} aria-label="RIDE & SEEK home" className={brandClass}>{brand}</Link> :
+              <span className={brandClass}>{brand}</span>}
+            <GuidedHelp key={path} path={path} loading={checking} />
+          </div>
+          {showStandardNav && <nav aria-label="Page navigation" className="col-start-2 row-start-1 flex items-center rounded-xl text-xs text-[#171b37] sm:border sm:border-[#e0d9d1] sm:bg-[#fffdf8] sm:gap-1 sm:p-0.5 sm:text-sm">
             <button type="button" className={`${navButton} max-sm:w-11 enabled:hover:bg-[#edf1ff]`} disabled={!(directions & back)} onClick={() => traverse(back)}>
               <ArrowLeft size={15} className="max-sm:size-[18px]" aria-hidden="true" /> <span className="max-sm:sr-only">Back</span>
             </button>
