@@ -4,8 +4,7 @@ import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { ArrowRight, Check, Clock3, Route } from 'lucide-react';
-import { useDrivingRoute } from '@/components/booking/TripRoute';
-import { googleMapsKey } from '@/lib/google-maps';
+import { GoogleRouteControl, useDrivingRoute, useGoogleRoute } from '@/components/booking/TripRoute';
 import { formatDrivingDistance, formatDrivingDuration, type DrivingRoute } from '@/lib/maps';
 import { clearPendingTrip } from '@/lib/recent-rides';
 import { tripPlayback, tripPlaybackLengthMs } from '@/lib/trip-playback';
@@ -18,13 +17,15 @@ const GoogleDrivingMap = dynamic(() => import('@/components/booking/GoogleDrivin
   loading: () => <div role="status" className="grid h-80 place-items-center bg-[#e8edf8] text-[#475673]">Loading destination map…</div>,
 });
 
+const DrivingMap = dynamic(() => import('@/components/booking/DrivingMap'), { ssr: false });
+
 const point = ({ lat, lng }: Location) => `${lng.toFixed(6)},${lat.toFixed(6)}`;
 
 export function useDestinationProgress(journey?: Journey, recordedArrival?: number) {
   const route = useDrivingRoute(
     journey ? point(journey.pickup) : '',
     journey ? point(journey.dropoff) : '',
-    googleMapsKey ? 'google-map' : 'osm',
+    'osm',
     !!journey,
   );
   const [now, setNow] = useState(Date.now);
@@ -66,29 +67,37 @@ export default function DestinationTracking({ pickup, dropoff, progress, control
   controls: ReactNode;
 }) {
   const { route, trip, canTrack } = progress;
-  const result = route.data;
-  const showMap = result?.provider === 'google' && result.coordinates.length >= 2;
+  const google = useGoogleRoute(point(pickup), point(dropoff));
+  const live = google.requested ? google.route.data : undefined;
+  const result = live?.provider === 'google' ? live : route.data ?? live;
+  const isGoogle = result?.provider === 'google';
+  const remaining = trip ? 1 - trip.progress : undefined;
   return (
     <div className={`ride-stage ${styles.pickupTracking}`}>
       <dl data-help="destination-eta" className={styles.stats}>
-        <div><dt>Arrival ETA</dt><dd>{trip ? formatDrivingDuration(trip.remainingSeconds) : '—'}</dd></div>
-        <div><dt>Remaining distance</dt><dd>{trip ? formatDrivingDistance(trip.remainingMeters) : '—'}</dd></div>
+        <div><dt>Arrival ETA</dt><dd>{result && remaining !== undefined ? formatDrivingDuration(result.durationSeconds * remaining) : '—'}</dd></div>
+        <div><dt>Remaining distance</dt><dd>{result && remaining !== undefined ? formatDrivingDistance(result.distanceMeters * remaining) : '—'}</dd></div>
       </dl>
       {controls}
-      {showMap ? (
+      <GoogleRouteControl google={google} />
+      {result && result.coordinates.length >= 2 ? (
         <div className={styles.pickupMap}>
           <div className={styles.approachHeading}>
             <span>Destination route</span>
-            <span>{result.trafficAware ? 'Google Maps · live traffic' : 'Google Maps · traffic excluded'}</span>
+            <span>{isGoogle ? result.trafficAware ? 'Google Maps · live traffic' : 'Google Maps · traffic excluded'
+              : 'OpenStreetMap · traffic excluded'}</span>
           </div>
-          <GoogleDrivingMap coordinates={result.coordinates} pickup={pickup} dropoff={dropoff}
+          {isGoogle ? <GoogleDrivingMap coordinates={result.coordinates} pickup={pickup} dropoff={dropoff}
             driver={trip ? { marker: <RideCab />, progress: trip.progress, target: 'destination' } : undefined} />
+            : <div className="bg-white">
+              <DrivingMap coordinates={result.coordinates} pickup={pickup} dropoff={dropoff}
+                driver={trip ? { marker: <RideCab />, progress: trip.progress } : undefined} />
+              <a className="inline-block px-3 pb-2 text-xs text-[#475673] underline" href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a>
+            </div>}
           <div className={styles.approachFooter}><span>In transit</span><span>Destination · {dropoff.label}</span></div>
         </div>
       ) : <p role="status" className="text-sm text-[#e4eaff]">{route.isFetching
-        ? 'Loading the destination route…' : result ? googleMapsKey
-          ? 'Google live traffic is unavailable. The road estimate is shown below.'
-          : 'Estimated from the road route below.' : 'The destination route is unavailable.'}</p>}
+        ? 'Loading the destination route…' : 'The destination route is unavailable.'}</p>}
       {!canTrack && <p className="mt-3 text-sm text-[#e4eaff]">Arrival tracking is unavailable for this booking.</p>}
     </div>
   );

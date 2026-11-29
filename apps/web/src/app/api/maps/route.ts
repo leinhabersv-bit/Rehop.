@@ -124,7 +124,7 @@ export async function POST(request: Request) {
   const key = kind === 'places' ? `places:${query?.toLowerCase()}` : url.href;
   const source = points ? params.get('source') : null;
   const includeGooglePath = source === 'google-map';
-  const mapsKey = source === 'osm' ? undefined : process.env.GOOGLE_MAPS_SERVER_KEY?.trim();
+  const mapsKey = (!points || includeGooglePath) ? process.env.GOOGLE_MAPS_SERVER_KEY?.trim() : undefined;
   const googleKey = includeGooglePath ? `google-map:${key}` : key;
   const responseOptions = { headers: { 'Cache-Control': 'no-store' } };
   const fallbackResponse = ({ data, status }: MapResult) => Response.json(

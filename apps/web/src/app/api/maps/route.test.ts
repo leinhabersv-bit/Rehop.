@@ -60,3 +60,22 @@ test.each([
   expect(google).toHaveBeenCalledTimes(2);
   expect(osm).toHaveBeenCalledTimes(1);
 });
+
+test.each([undefined, 'osm'])('routes through OSRM without an explicit Google request (%s)', async (source) => {
+  vi.stubEnv('GOOGLE_MAPS_SERVER_KEY', 'test-key');
+  const coordinates = [[80.276308, 13.082590], [80.164110, 12.982069]];
+  const fetchRoute = vi.fn().mockImplementation(() => Response.json({
+    code: 'Ok', routes: [{ distance: 21000, duration: 1300, geometry: { coordinates } }],
+  }));
+  vi.stubGlobal('fetch', fetchRoute);
+  const { POST } = await import('./route');
+  const response = await POST(new Request('http://localhost/api/maps', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ from: coordinates[0].join(','), to: coordinates[1].join(','), source }),
+  }));
+  expect(response.ok).toBe(true);
+  expect((await response.json()).provider).toBeUndefined();
+  expect(fetchRoute).toHaveBeenCalledTimes(1);
+  expect(new URL(fetchRoute.mock.calls[0][0]).hostname).toBe('routing.openstreetmap.de');
+});

@@ -14,7 +14,7 @@ const home = [
 const book = [
   step('.ride-planner [aria-labelledby="trip-route"] [data-help="locations"]', 'Pickup and destination', 'Choose where to meet your driver and where you’re going. Select a search result for each place.'),
   step('[data-help="describe-trip"]', 'Describe your trip with AI', 'Enter the trip in your own words, then review the places before using them.'),
-  step('[data-help="trip-timing"]', 'Trip timing and map', 'See road distance, estimated drive time and the route. The report shows which map provider supplied the estimate and whether it includes live traffic.'),
+  step('[data-help="trip-timing"]', 'Trip timing and map', 'See road distance, estimated drive time and the route. Choose Google traffic estimate to check current traffic and open the Google route here.'),
   step('[data-help="route-tools"]', 'Route tools', 'Refresh a traffic estimate or copy the timing report when that option is available.'),
   step('[data-help="fare-limit"]', 'Max fare', 'Set the most you want to pay for the ride or a replacement. The recommended ride must fit this limit.'),
   step('[data-help="auto-rebook"]', 'Auto-rebooking', 'Opt in for an eligible replacement after a confirmed driver cancellation. A delayed pickup still needs your approval to switch.'),

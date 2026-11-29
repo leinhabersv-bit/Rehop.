@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './mock-maps';
 
 const web = process.env.REHOP_TEST_WEB ?? 'http://localhost:3000';
 const api = process.env.REHOP_TEST_API ?? 'http://localhost:8000';
@@ -109,3 +109,104 @@ test('a rider can search, copy the map timing report and review the pickup ETA s
   expect(journey.ok()).toBe(true);
   expect(await journey.json()).toMatchObject({ pickup, dropoff: { label: 'Chennai Airport' } });
 });
+
+for (const width of [390, 1366]) {
+  test(`Google traffic only uses explicit requests at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await page.addInitScript(() => {
+      class MapMock {
+        constructor(readonly node: HTMLElement) { node.dataset.mockGoogleMap = 'ready'; }
+        fitBounds() {}
+        moveCamera() {}
+        addListener() { return { remove() {} }; }
+      }
+      class OverlayMock {
+        onAdd?: () => void;
+        onRemove?: () => void;
+        map?: MapMock;
+        setMap(map: MapMock | null) {
+          if (map) { this.map = map; this.onAdd?.(); }
+          else this.onRemove?.();
+        }
+        getPanes() { return { markerLayer: this.map?.node }; }
+        getProjection() { return { fromLatLngToDivPixel: () => ({ x: 120, y: 120 }) }; }
+      }
+      class PolylineMock {
+        constructor(private options: { map: MapMock }) {}
+        setMap() {}
+        setPath(path: unknown) { this.options.map.node.dataset.routePath = JSON.stringify(path); }
+      }
+      const constructors = {
+        Map: MapMock, OverlayView: OverlayMock, Polyline: PolylineMock,
+        LatLngBounds: class { extend() {} },
+        Marker: class { setMap() {} setPosition() {} },
+      };
+      Object.assign(window, { google: { maps: { importLibrary: async () => constructors } } });
+    });
+    const google: { from: string; to: string }[] = [];
+    await page.route('**/api/maps', async (route) => {
+      const { from, to, source } = route.request().postDataJSON();
+      const live = source === 'google-map';
+      if (live) google.push({ from, to });
+      await route.fulfill({ json: {
+        coordinates: [from.split(',').map(Number), to.split(',').map(Number)],
+        distanceMeters: live ? 21400 : 19200,
+        durationSeconds: live ? 2280 : 1200,
+        calculatedAt: '2026-11-23T13:30:00.000Z',
+        ...(live ? { provider: 'google', trafficAware: true } : {}),
+      } });
+    });
+
+    await page.goto(`${web}/book`);
+    const report = page.getByRole('region', { name: 'Trip timing report' });
+    await expect(report.getByText('20 min', { exact: true })).toBeVisible();
+    expect(google).toHaveLength(0);
+    await report.getByRole('button', { name: 'Google traffic estimate' }).click();
+    await expect(report.getByText('38 min', { exact: true })).toBeVisible();
+    await expect(report.getByText('21.4 km', { exact: true })).toBeVisible();
+    await expect(report.getByText(/Live traffic estimate/)).toBeVisible();
+    await expect(report.locator('[data-mock-google-map]')).toBeVisible();
+    expect(google).toHaveLength(1);
+
+    await page.getByRole('button', { name: 'Recommended · Driver gets stuck' }).click();
+    await page.getByRole('button', { name: 'Find my ride' }).click();
+    await page.getByRole('button', { name: 'Book', exact: true }).click();
+    const pickup = page.getByRole('region', { name: 'Simulated pickup speed' });
+    await pickup.getByRole('button', { name: 'Normal speed' }).click();
+    await expect(page.getByText('Distance to pickup')).toBeVisible();
+    expect(google).toHaveLength(1);
+    await page.getByRole('button', { name: 'Google pickup route' }).click();
+    const pickupMap = page.getByRole('region', { name: 'Google Maps pickup route' });
+    await expect(pickupMap).toHaveAttribute('data-mock-google-map', 'ready');
+    expect(google).toHaveLength(2);
+    expect(google[1].to).toBe(google[0].from);
+    expect(google[1].from).not.toBe(google[0].to);
+    const [lng, lat] = google[1].to.split(',').map(Number);
+    await expect(pickupMap).toHaveAttribute('data-route-path', new RegExp(JSON.stringify({ lat, lng }) + '\\]$'));
+    await expect(pickupMap.locator('[data-pickup-cab]')).toBeVisible();
+
+    await page.reload();
+    await expect(page.getByRole('button', { name: 'Google pickup route' })).toBeVisible();
+    expect(google).toHaveLength(2);
+    await pickup.getByRole('button', { name: 'Skip to pickup' }).click();
+    await page.getByRole('button', { name: 'Confirm boarding' }).click();
+    await expect(page.getByText('Arrival ETA')).toBeVisible();
+    await expect(page.getByText('Remaining distance')).toBeVisible();
+    await expect(page.getByText('OpenStreetMap · traffic excluded')).toBeVisible();
+    expect(google).toHaveLength(2);
+    await page.getByRole('button', { name: 'Google traffic estimate' }).click();
+    const destinationMap = page.getByRole('region', { name: 'Google Maps destination route' });
+    await expect(destinationMap).toHaveAttribute('data-mock-google-map', 'ready');
+    await expect(page.getByText('Google Maps · live traffic')).toBeVisible();
+    expect(google).toHaveLength(3);
+    expect(google[2]).toEqual(google[0]);
+    await expect(destinationMap.locator('[data-pickup-cab]')).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+
+    await page.getByRole('button', { name: 'Skip to drop-off' }).click();
+    await expect(page.getByRole('heading', { name: 'Trip completed' })).toBeVisible();
+    await page.reload();
+    await expect(page.getByRole('heading', { name: 'Trip completed' })).toBeVisible();
+    expect(google).toHaveLength(3);
+  });
+}
