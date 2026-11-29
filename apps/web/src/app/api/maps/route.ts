@@ -5,6 +5,7 @@ const userAgent = 'ReHop/0.1 (+https://github.com/leinhabersv-bit/Rehop.)';
 const lastRequest = { places: 0, route: 0 };
 const lastGoogleRequest = { places: 0, route: 0 };
 const googleRetryAt = { places: 0, route: 0 };
+let dailyRouteQuotaUntil = 0;
 type MapResult = { data: object; status: number };
 const cache = new Map<string, { expires: number; result: Promise<MapResult> }>();
 const googlePending = new Map<string, Promise<MapResult | null>>();
@@ -126,6 +127,12 @@ export async function POST(request: Request) {
   const mapsKey = source === 'osm' ? undefined : process.env.GOOGLE_MAPS_SERVER_KEY?.trim();
   const googleKey = includeGooglePath ? `google-map:${key}` : key;
   const responseOptions = { headers: { 'Cache-Control': 'no-store' } };
+  const fallbackResponse = ({ data, status }: MapResult) => Response.json(
+    mapsKey && points && status === 200 && Date.now() < dailyRouteQuotaUntil
+      ? { ...data, fallbackReason: 'google-daily-quota' }
+      : data,
+    { ...responseOptions, status },
+  );
   const inFlight = mapsKey && googlePending.get(googleKey);
   if (inFlight) {
     const result = await inFlight;
@@ -135,8 +142,7 @@ export async function POST(request: Request) {
   const activeGoogleKey = now >= googleRetryAt[kind] ? mapsKey : undefined;
   const cached = cache.get(key);
   if (!activeGoogleKey && cached && cached.expires > now) {
-    const { data, status } = await cached.result;
-    return Response.json(data, { status });
+    return fallbackResponse(await cached.result);
   }
   const requestTimes = activeGoogleKey ? lastGoogleRequest : lastRequest;
   if (now - requestTimes[kind] < 1000) {
@@ -162,6 +168,7 @@ export async function POST(request: Request) {
       } catch (error) {
         if (error instanceof GoogleMapsHttpError && error.status === 429) {
           googleRetryAt[kind] = Date.now() + error.retryAfterMs;
+          if (error.dailyRouteQuota) dailyRouteQuotaUntil = googleRetryAt[kind];
         }
         return null;
       }
@@ -171,8 +178,7 @@ export async function POST(request: Request) {
     if (result) return Response.json(result.data, { ...responseOptions, status: result.status });
   }
   if (cached && cached.expires > now) {
-    const { data, status } = await cached.result;
-    return Response.json(data, { status });
+    return fallbackResponse(await cached.result);
   }
   const pending = fetchMapData(url, kind);
   cache.delete(key);
@@ -181,7 +187,7 @@ export async function POST(request: Request) {
     if (!oldest.done) cache.delete(oldest.value);
   }
   cache.set(key, { expires: now + 15 * 60_000, result: pending });
-  const { data, status } = await pending;
-  if (status === 503 && cache.get(key)?.result === pending) cache.delete(key);
-  return Response.json(data, { status });
+  const result = await pending;
+  if (result.status === 503 && cache.get(key)?.result === pending) cache.delete(key);
+  return fallbackResponse(result);
 }
