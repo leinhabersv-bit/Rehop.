@@ -75,7 +75,8 @@ export function BookingForm({
   });
   const demoOptions = scenarios.data?.filter(option => option.id !== 'S01').map(friendlyScenario) ?? [];
   const selectedScenario = demoOptions.find(option => option.id === scenarioId);
-  const recommendedScenario = demoOptions.find(option => option.id === 'S03');
+  const featuredScenarios = demoOptions.filter(option => option.id === 'S03' || option.id === 'S04');
+  const autoRebookScenario = scenarioId === 'S04';
 
   // Form states
   const [pickup, setPickup] = useState(typeof initialPickup === 'string' ? initialPickup : initialPickup.label);
@@ -154,15 +155,15 @@ export function BookingForm({
     setBusy(true);
 
     try {
-      const policy = {
-        ...PICKUP_POLICY,
-        max_total_fare_inr: parsedFare,
-        auto_rebook_on_confirmed_driver_cancel: autoRebook,
-      };
       const domScenario = scenarioSelectRef.current?.value;
       const resolvedScenario = (domScenario && (domScenario === 'S01' || demoOptions.some((o) => o.id === domScenario)))
         ? domScenario
         : scenarioRef.current || scenarioId;
+      const policy = {
+        ...PICKUP_POLICY,
+        max_total_fare_inr: parsedFare,
+        auto_rebook_on_confirmed_driver_cancel: resolvedScenario === 'S04' || autoRebook,
+      };
       const journey = await api.createJourney(fromLoc, toLoc, policy, calculateNeedBy(DEFAULT_PICKUP_WAIT), resolvedScenario);
       const params = new URLSearchParams({ journey: journey.id });
       if (resolvedScenario !== 'S01') params.set('scenario', resolvedScenario);
@@ -235,21 +236,23 @@ export function BookingForm({
               className="min-h-11 w-28 rounded-xl border border-[#a5b4d4] bg-white px-3 text-base font-bold text-[#171b37] focus-visible:outline-2 focus-visible:outline-[#173ed7]" />
           </div>
           <label data-help="auto-rebook" className="flex cursor-pointer items-center gap-3 rounded-2xl border border-[#dedce9] bg-[#f0edff] p-3 text-[#382b70]">
-            <input type="checkbox" role="switch" checked={autoRebook} onChange={(event) => setAutoRebook(event.target.checked)}
+            <input type="checkbox" role="switch" checked={autoRebookScenario || autoRebook} disabled={autoRebookScenario} onChange={(event) => setAutoRebook(event.target.checked)}
               className="size-5 shrink-0 accent-[#563580]" aria-describedby="auto-rebook-detail" />
             <span>
               <span className="block text-sm font-bold">Auto-rebook if my driver cancels</span>
-              <span id="auto-rebook-detail" className="block text-xs leading-relaxed">After a confirmed cancellation, RIDE &amp; SEEK can book an eligible replacement within your max fare. A stalled pickup still needs your approval to switch.</span>
+              <span id="auto-rebook-detail" className="block text-xs leading-relaxed">{autoRebookScenario
+                ? 'This practice ride demonstrates automatic rebooking within your max fare. Confirm it when you book.'
+                : 'After a confirmed cancellation, RIDE & SEEK can book an eligible replacement within your max fare. A stalled pickup still needs your approval to switch.'}</span>
             </span>
           </label>
           <section id="practice-scenarios" aria-labelledby="try-scenario-title" className="grid scroll-mt-20 gap-2 rounded-2xl border border-[#d3c9ef] bg-[#f0edff] p-3 text-[#171b37]">
             <div data-help="scenario" className="grid gap-1">
               <h3 id="try-scenario-title" className="text-sm font-extrabold text-[#382b70]">Try a scenario</h3>
-              {recommendedScenario && <button type="button" aria-pressed={scenarioId === recommendedScenario.id}
-                onClick={() => selectScenario(recommendedScenario.id)}
+              {featuredScenarios.map(scenario => <button key={scenario.id} type="button" aria-pressed={scenarioId === scenario.id}
+                onClick={() => selectScenario(scenario.id)}
                 className="min-h-11 rounded-xl bg-[#fffdf8] px-3 text-left text-sm font-bold text-[#382b70] ring-1 ring-inset ring-[#b8a8e2] hover:bg-white focus-visible:outline-2 focus-visible:outline-[#563580] aria-pressed:bg-[#e0d7fb]">
-                Recommended · {recommendedScenario.title}
-              </button>}
+                {scenario.id === 'S03' ? 'Recommended' : 'Try'} · {scenario.title}
+              </button>)}
             </div>
             {scenarios.isLoading && <p role="status" className="text-sm text-[#475673]">Loading scenarios…</p>}
             {scenarios.isError && <p role="alert" className="text-sm text-[#a42644]">Scenarios are unavailable. <button type="button" className="underline" onClick={() => void scenarios.refetch()}>Try again</button></p>}

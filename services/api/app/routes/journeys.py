@@ -103,6 +103,7 @@ def get_quotes(req: QuoteRequest):
 DEMO_SCENARIOS = {
     "S01": "Profile-driven ordinary pickup with fictional providers.",
     "S03": "A stalled driver leads to a rider-approved replacement.",
+    "S04": "A confirmed driver cancellation triggers automatic rebooking.",
     "S13": "A driver's cancellation request adds an advisory risk signal.",
     "S15": "Replacement attempts fail after cancellation, ending visibly exhausted.",
     "S17": "An unknown cancellation is verified before replacement booking.",
@@ -144,7 +145,7 @@ def create_journey(
     scenario: Annotated[
         str,
         Query(
-            description="Simulated pickup behavior. S13/S15/S17 require DEMO_SCENARIOS=1.",
+            description="Simulated pickup behavior. S04/S13/S15/S17 require DEMO_SCENARIOS=1.",
             json_schema_extra={"enum": list(DEMO_SCENARIOS)},
         ),
     ] = "S01",

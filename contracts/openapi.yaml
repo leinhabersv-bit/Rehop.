@@ -199,16 +199,17 @@ paths:
         required: false
         schema:
           type: string
-          description: Simulated pickup behavior. S13/S15/S17 require DEMO_SCENARIOS=1.
+          description: Simulated pickup behavior. S04/S13/S15/S17 require DEMO_SCENARIOS=1.
           enum:
           - S01
           - S03
+          - S04
           - S13
           - S15
           - S17
           default: S01
           title: Scenario
-        description: Simulated pickup behavior. S13/S15/S17 require DEMO_SCENARIOS=1.
+        description: Simulated pickup behavior. S04/S13/S15/S17 require DEMO_SCENARIOS=1.
       - name: x-ride-rider
         in: header
         required: false

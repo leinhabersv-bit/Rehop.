@@ -23,7 +23,7 @@ flowchart TD
 
 From the repository root, use `docker compose up --build`. Open http://localhost:3000 and http://localhost:8000/health. Docker is unavailable on the documentation author's machine, so this command remains unverified.
 
-Compose applies services/api/deploy/schema.sql on the first Postgres volume initialization. It uses Postgres through DATABASE_URL with REHOP_HOSTED=1 and enables inject with SIM_DEV_ENDPOINTS=1. The legacy /scenarios run/tick routes remain local-only. Set DEMO_SCENARIOS=1 on the API to enable S13/S15/S17 through normal journey creation. S03 is always available through that path. See docs/demo-runbook.md for the hosted flow. Reusing an existing Postgres volume requires applying additive schema updates separately. The Compose password is a local demo credential.
+Compose applies services/api/deploy/schema.sql on the first Postgres volume initialization. It uses Postgres through DATABASE_URL with REHOP_HOSTED=1 and enables inject with SIM_DEV_ENDPOINTS=1. The legacy /scenarios run/tick routes remain local-only. Set DEMO_SCENARIOS=1 on the API to enable S04/S13/S15/S17 through normal journey creation. S03 is always available through that path. See docs/demo-runbook.md for the hosted flow. Reusing an existing Postgres volume requires applying additive schema updates separately. The Compose password is a local demo credential.
 
 ## Run without Docker
 
@@ -93,7 +93,7 @@ The checked-in .env.example contains placeholders. Bash and PowerShell do not au
 | LLM_API_KEY / OPENAI_API_KEY | Optional secret, first takes precedence |
 | LLM_MODEL | Model identifier, default gpt-4o-mini |
 | LLM_TIMEOUT_S | Request timeout, default 4 seconds |
-| DEMO_SCENARIOS | 1 exposes S13/S15/S17 through normal creation and the demo selector endpoint |
+| DEMO_SCENARIOS | 1 exposes S04/S13/S15/S17 through normal creation and the demo selector endpoint |
 | DEMO_LIVE_LLM | 1 enables live LLM for API-started scripts, default offline |
 | TEST_DATABASE_URL | Disposable Postgres database for opt-in tests |
 | REHOP_ROUTE_ESTIMATE_URL | Optional route-duration service |
