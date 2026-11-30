@@ -1,9 +1,9 @@
 'use client';
 
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Activity, CarFront, Check, MapPin, ShieldCheck } from 'lucide-react';
+import { Activity, AlertCircle, CarFront, Check, MapPin, ShieldCheck } from 'lucide-react';
 import { api, ApiError, type PracticeAction } from '@/lib/api/client';
 import { providerName, type Event, type Journey } from '@/types';
 import { useJourneyEvents, type Connection } from '@/hooks/useJourneyEvents';
@@ -156,6 +156,13 @@ export default function JourneyPanel({ id }: { id: string }) {
   const inFlight = useRef(false);
   const pickupHeading = useRef<HTMLHeadingElement>(null);
   const recoveryHeading = useRef<HTMLHeadingElement>(null);
+  const cancellationNotice = useRef<HTMLDivElement>(null);
+  const cancelledRide = data?.last_ride?.state === 'DRIVER_CANCELLED' && data.state !== 'PICKUP_CONFIRMED'
+    ? data.last_ride.ride_id : undefined;
+  const cancellationOutcome = cancelledRide && (data?.active_ride_id ?? data?.state);
+  useEffect(() => {
+    if (cancellationOutcome) cancellationNotice.current?.scrollIntoView({ block: 'nearest' });
+  }, [cancellationOutcome]);
 
   async function act(label: string, send: () => Promise<Journey>) {
     if (inFlight.current || query.isError) return;
@@ -248,7 +255,12 @@ export default function JourneyPanel({ id }: { id: string }) {
     bookedQuote ? Math.min(Math.ceil(bookedQuote.estimated_fare_inr / 10), 100) : null
   );
   const latestRecovery = stream.events.findLast((event) => recoveryEvents.has(event.type));
-  const status = reconciling ? reconciliationMessage : recoveryStatus(data, latestRecovery);
+  const replacementAfterCancel = cancelledRide && ride && !reconciling;
+  const currentRecoveryStatus = recoveryStatus(data, latestRecovery);
+  const status = reconciling ? reconciliationMessage : replacementAfterCancel &&
+    (!currentRecoveryStatus || latestRecovery?.type === 'RECOVERY_SUCCEEDED')
+    ? `Your driver cancelled. Replacement confirmed with ${providerName[ride.provider]}. Tracking now follows this ride.`
+    : currentRecoveryStatus;
   const { timeline, progress, stalled, startDistance, driverMessage } = pickupActivity(stream.events, ride);
   const showRecovery = !cancelledPickup && !replacementFailed;
   const positionStalled = stalled && risk?.band !== 'UNKNOWN' && !query.isError;
@@ -317,14 +329,14 @@ export default function JourneyPanel({ id }: { id: string }) {
   );
 
   const recoveryFirst = showRecovery && !boarded && (reconciling || !!(backup && ride) ||
-    latestRecovery?.type === 'RECOVERY_SUCCEEDED');
+    !!replacementAfterCancel || latestRecovery?.type === 'RECOVERY_SUCCEEDED');
   const pickupGain = backup && ride ? Math.floor((ride.eta_sec - backup.pickup_eta_sec) / 60) : 0;
   const recoveryPanel = (showRecovery || driverMessage) && <section className={`panel stack ${styles.card}`} aria-labelledby="recovery-title">
     <div className={styles.cardHeading}>
       <h2 ref={recoveryHeading} id="recovery-title" tabIndex={-1}><ShieldCheck size={20} aria-hidden="true" /> Pickup protection</h2>
       {showRecovery && risk && !done && !reconciling && <span className={`badge ${risk.band === 'HIGH' ? 'high' : risk.band === 'LOW' ? 'low' : ''}`}>{readable(risk.band)} risk</span>}
     </div>
-    {showRecovery && status && <div className={done || reconciling ? 'inline-note' : styles.recoveryNotice} role="status">{status}</div>}
+    {showRecovery && status && <div ref={cancelledRide ? cancellationNotice : undefined} className={`scroll-mt-24 ${done || reconciling ? 'inline-note' : styles.recoveryNotice}`} role="status">{status}</div>}
     {showRecovery && backup && ride && (
       <div className={`stack ${styles.backup}`}>
         <div>
@@ -411,8 +423,8 @@ export default function JourneyPanel({ id }: { id: string }) {
               </>
             ) : cancelledPickup ? (
               <>
-                <div role="status" className="grid gap-2">
-                  <p className={styles.pickupStatus}>Your driver cancelled</p>
+                <div ref={cancellationNotice} role="status" className="grid scroll-mt-24 gap-2 rounded-xl border border-[#ffb6a5] bg-[#4d2842] p-3 text-[#fff3e8]">
+                  <p className={`flex items-start gap-2 ${styles.pickupStatus}`}><AlertCircle size={22} className="mt-0.5 shrink-0" aria-hidden="true" />Your driver cancelled</p>
                   {backup ? (
                     <p>Review the replacement to continue. Auto-rebooking is off.</p>
                   ) : <p>{status ?? 'You have no confirmed ride.'}</p>}
