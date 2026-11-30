@@ -41,6 +41,7 @@
 
 .title {
   margin: 0;
+  color: #fffdf8;
   font-size: clamp(1.75rem, 6.35vw, 4.5rem);
   font-weight: 900;
   line-height: 1;
