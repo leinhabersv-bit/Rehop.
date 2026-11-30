@@ -39,8 +39,21 @@
   padding-bottom: clamp(4.5rem, 8vw, 5.5rem);
 }
 
+.title {
+  margin: 0;
+  color: #fff;
+  font-size: clamp(1.75rem, 6.35vw, 4.5rem);
+  font-weight: 900;
+  line-height: 1;
+  letter-spacing: -.045em;
+}
+
+.amp {
+  color: #ffb27d;
+}
+
 .tagline {
-  margin: 0 0 1.25rem;
+  margin: .65rem 0 1.25rem;
   color: #fffdf8;
   font-size: clamp(1rem, 2.1vw, 1.4rem);
   font-weight: 600;
@@ -143,6 +156,10 @@
 }
 
 @media (prefers-reduced-motion: no-preference) {
+  :global(.ride-screen):has(.scene) {
+    animation-name: none;
+  }
+
   .tagline,
   .action {
     animation: enter .55s .14s cubic-bezier(.22, 1, .36, 1) both;

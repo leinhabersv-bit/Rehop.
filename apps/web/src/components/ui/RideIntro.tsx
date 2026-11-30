@@ -54,7 +54,10 @@ export function RideIntro({ tracking }: { tracking?: string }) {
         aria-hidden="true"
       />
       <div className={styles.content}>
-        <h1 id="intro-title" className={styles.tagline}>Rides with a backup plan.</h1>
+        <h1 id="intro-title" className={styles.title}>
+          RIDE <span className={styles.amp}>&amp;</span> SEEK
+        </h1>
+        <p className={styles.tagline}>Rides with a backup plan.</p>
         {tracking ? <Link href={tracking} className={styles.action}>
           Track ride <ArrowRight size={17} aria-hidden="true" />
         </Link> : <div className={styles.actions}>

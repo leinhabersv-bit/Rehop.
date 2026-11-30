@@ -13,9 +13,12 @@ for (const width of [320, 390, 1366]) {
     const taxiLogo = 'img[src$="/images/ride-seek-logo.webp"]';
     await expect(page.locator(taxiLogo)).toHaveCount(1);
     await expect(page.locator('header').locator(taxiLogo)).toBeVisible();
-    await expect(page.getByRole('heading', { name: 'Rides with a backup plan.', exact: true })).toBeInViewport();
+    const introTitle = page.getByRole('heading', { name: 'RIDE & SEEK', exact: true });
+    await expect(introTitle).toBeInViewport();
+    await expect(introTitle).toHaveCSS('color', 'rgb(255, 255, 255)');
+    await expect(introTitle).toHaveCSS('opacity', '1');
     await expect(page.locator('html')).toHaveCSS('scroll-behavior', 'smooth');
-    await expect(page.locator('main .ride-screen')).toHaveCSS('animation-name', 'ride-reveal');
+    await expect(page.locator('main .ride-screen')).toHaveCSS('animation-name', 'none');
     await page.getByRole('link', { name: 'How it works' }).click();
     await expect(page).toHaveURL(/#ride-features$/);
     const features = page.getByRole('region', { name: 'How RIDE & SEEK works' });
@@ -42,7 +45,7 @@ test('the intro uses its poster with reduced motion enabled', async ({ page }) =
   await page.goto(web);
   await expect(page.locator('html')).toHaveCSS('scroll-behavior', 'auto');
   await expect(page.locator('main .ride-screen')).toHaveCSS('animation-name', 'none');
-  const intro = page.getByRole('region', { name: 'Rides with a backup plan.' });
+  const intro = page.getByRole('region', { name: 'RIDE & SEEK' });
   const video = intro.locator('video');
   await expect(video).not.toHaveAttribute('src');
   await expect(video).toHaveAttribute('poster', /ride-seek-intro\.webp/);
@@ -59,7 +62,7 @@ test('shared controls navigate home and traverse the current app history', async
   await expect(back).toBeDisabled();
   await expect(forward).toBeDisabled();
   await tabs.getByRole('link', { name: 'Home' }).click();
-  await expect(page.getByRole('heading', { name: 'Rides with a backup plan.', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'RIDE & SEEK', exact: true })).toBeVisible();
   await tabs.getByRole('link', { name: 'Your rides' }).click();
   await expect(page).toHaveURL(/\/trips$/);
   await back.click();
