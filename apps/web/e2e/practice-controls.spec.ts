@@ -11,6 +11,7 @@ async function bookPractice(page: Page) {
   await expect(picker).toHaveValue('S01');
   await page.getByRole('button', { name: 'Recommended · Driver gets stuck' }).click();
   await expect(picker).toHaveValue('S03');
+  await page.getByRole('switch', { name: /^Auto-rebook if my driver cancels/ }).uncheck();
   await page.getByRole('button', { name: 'Find my ride' }).click();
   await page.getByRole('button', { name: 'Book', exact: true }).click();
   const pickup = page.getByRole('region', { name: 'Simulated pickup speed' });

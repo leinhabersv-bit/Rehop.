@@ -157,6 +157,12 @@ export default function JourneyPanel({ id }: { id: string }) {
   const pickupHeading = useRef<HTMLHeadingElement>(null);
   const recoveryHeading = useRef<HTMLHeadingElement>(null);
   const cancellationNotice = useRef<HTMLDivElement>(null);
+  const backupNotice = useRef<HTMLDivElement>(null);
+  const activeBackupId = data?.active_ride_id && data.state === 'AWAITING_APPROVAL' &&
+    !data.booking_uncertain ? data.pending_backup?.quote_id : undefined;
+  useEffect(() => {
+    if (activeBackupId) backupNotice.current?.scrollIntoView({ block: 'nearest' });
+  }, [activeBackupId]);
   const cancelledRide = data?.last_ride?.state === 'DRIVER_CANCELLED' && data.state !== 'PICKUP_CONFIRMED'
     ? data.last_ride.ride_id : undefined;
   const cancellationOutcome = cancelledRide && (data?.active_ride_id ?? data?.state);
@@ -338,9 +344,13 @@ export default function JourneyPanel({ id }: { id: string }) {
     </div>
     {showRecovery && status && <div ref={cancelledRide ? cancellationNotice : undefined} className={`scroll-mt-24 ${done || reconciling ? 'inline-note' : styles.recoveryNotice}`} role="status">{status}</div>}
     {showRecovery && backup && ride && (
-      <div className={`stack ${styles.backup}`}>
-        <div>
+      <div ref={backupNotice} className={`stack scroll-mt-24 ${styles.backup}`}>
+        <div role="status">
           <h3 className="text-lg font-extrabold">Backup ride available</h3>
+          <p className="mt-1 text-sm font-semibold">
+            {positionStalled ? 'Your driver hasn’t moved. ' : ''}
+            We recommend switching to {providerName[backup.provider]}. Your approval is required.
+          </p>
           {pickupGain > 0 && <p className="text-sm font-bold text-[#173ed7]">
             Estimated pickup is {pickupGain} {pickupGain === 1 ? 'minute' : 'minutes'} sooner.
           </p>}

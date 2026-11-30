@@ -320,9 +320,10 @@ test('pickup speed controls advance the opt-in ride and its automatic replacemen
     durationSeconds: 160, calculatedAt: '2026-11-26T13:30:00Z',
   } }));
   await page.goto(`${web}/book?pickup=Chennai+Central+Railway+Station&dropoff=Chennai+Egmore+Railway+Station`);
-  await page.getByRole('switch', { name: /^Auto-rebook if my driver cancels/ }).check();
+  await expect(page.getByRole('switch', { name: /^Auto-rebook if my driver cancels/ })).toBeChecked();
   await page.getByRole('button', { name: 'Find my ride' }).click();
   const id = await reachQuotes(page);
+  await expect(page.getByRole('button', { name: 'Book', exact: true })).toHaveAccessibleDescription(/automatically book an eligible replacement/);
   const rider = await bookRecommended(page);
   await expect(page).toHaveURL(`${web}/journey/${id}`);
 
@@ -375,7 +376,7 @@ test('pickup speed controls advance the opt-in ride and its automatic replacemen
 test('a driver cancellation makes manual replacement the next step when auto-rebooking is off', async ({ page, request }) => {
   await page.setViewportSize({ width: 1366, height: 900 });
   await page.goto(`${web}/book?pickup=Chennai+Central+Railway+Station&dropoff=Chennai+Egmore+Railway+Station`);
-  await expect(page.getByRole('switch', { name: /^Auto-rebook if my driver cancels/ })).not.toBeChecked();
+  await page.getByRole('switch', { name: /^Auto-rebook if my driver cancels/ }).uncheck();
   await page.getByRole('button', { name: 'Find my ride' }).click();
   const id = await reachQuotes(page);
   const rider = await bookRecommended(page);

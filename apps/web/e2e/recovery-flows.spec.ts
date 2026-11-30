@@ -73,7 +73,7 @@ async function bookFromSetup(page: Page, width: number, scenario: 'S01' | 'S03' 
     await page.getByRole('button', { name: 'Recommended · Driver gets stuck' }).click();
     await expect(page.getByLabel('Pickup scenario')).toHaveValue('S03');
   }
-  await expect(page.getByRole('switch', { name: /^Auto-rebook if my driver cancels/ })).not.toBeChecked();
+  await page.getByRole('switch', { name: /^Auto-rebook if my driver cancels/ }).uncheck();
   await page.getByRole('button', { name: 'Find my ride' }).click();
   await expect(page.getByRole('heading', { name: 'Review your ride' })).toBeVisible();
   await assertFitsViewport(page, width);

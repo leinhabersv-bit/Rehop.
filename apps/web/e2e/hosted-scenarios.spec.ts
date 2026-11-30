@@ -48,6 +48,11 @@ for (const width of [390, 1366]) {
         await expect(review).toBeVisible({ timeout: 30_000 });
         await expect(review).toBeInViewport({ ratio: 1 });
         await expect(page.getByRole('heading', { name: 'Backup ride available' })).toBeInViewport();
+        if (scenario === 'S03') {
+          await expect(page.getByText(/Your driver hasn’t moved.*Your approval is required/)).toBeInViewport();
+          const waiting: Journey = await (await request.get(journey, { headers })).json();
+          expect(waiting.active_ride_id).toBe(original.active_ride_id);
+        }
         await review.click();
         if (scenario === 'S13') {
           const card = page.getByRole('region', { name: 'Driver message' });
