@@ -23,6 +23,13 @@ _ARRIVING = re.compile(
 )
 _ACK = re.compile(r"(?:ok(?:ay)?|k|yes|no|hmm+|sure|fine|acha|seri|sari|maybe)[.!?… ]*")
 _ETA = re.compile(r"(?<![\w+-])(\d{1,3}|das)\s*(?:minutes?|mins?)(?!\w)", re.I)
+_FARE_BUDGET = re.compile(
+    r"(?:(?<!\w)(?:under|below|max(?:imum)?|budget(?:\s+(?:of|is))?|within|up\s+to|upto|at\s+most)|<=)"
+    r"(?:\s*[:=])?\s*(?:₹|(?<!\w)(?:rs\.?|inr))?\s*(\d{1,6})"
+    r"(?!\d|\.\d|\s*(?:minutes?|mins?|secs?|seconds?|hrs?|hours?|km|met(?:er|re)s?|m\b))"
+    r"|(?:₹|(?<!\w)(?:rs\.?|inr))\s*(\d{1,6})(?!\d|\.\d)\s*(?:max(?:imum)?|or\s+less|limit)\b",
+    re.I,
+)
 
 
 def looks_like_injection(text: str) -> bool:
@@ -32,6 +39,14 @@ def looks_like_injection(text: str) -> bool:
 def eta_claim(text: str) -> int | None:
     matches = [10 if value.casefold() == "das" else int(value) for value in _ETA.findall(text)]
     return matches[0] if matches and len(set(matches)) == 1 and matches[0] <= 120 else None
+
+
+def fare_budget(text: str) -> int | None:
+    values = [int(first or second) for first, second in _FARE_BUDGET.findall(text)]
+    if len(set(values)) != 1:
+        return None
+    value = values[0]
+    return value if 1 <= value <= 100000 else None
 
 
 def classify(text: str) -> tuple[ChatLabel, int | None, str, float]:
