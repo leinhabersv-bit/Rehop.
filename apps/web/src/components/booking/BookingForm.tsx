@@ -41,7 +41,7 @@ export function BookingForm({
   initialPickup = 'VIT Chennai',
   initialDropoff = 'Chennai Airport',
   initialMaxFare = 650,
-  initialAutoRebook = false,
+  initialAutoRebook = true,
   initialScenario = 'S01',
   className = '',
 }: BookingFormProps) {
@@ -239,7 +239,7 @@ export function BookingForm({
               className="size-5 shrink-0 accent-[#563580]" aria-describedby="auto-rebook-detail" />
             <span>
               <span className="block text-sm font-bold">Auto-rebook if my driver cancels</span>
-              <span id="auto-rebook-detail" className="block text-xs leading-relaxed">If an eligible backup is available, RIDE &amp; SEEK books it and continues tracking. A delayed pickup still needs your approval to switch.</span>
+              <span id="auto-rebook-detail" className="block text-xs leading-relaxed">After a confirmed cancellation, RIDE &amp; SEEK can book an eligible replacement within your max fare. A stalled pickup still needs your approval to switch.</span>
             </span>
           </label>
           <section id="practice-scenarios" aria-labelledby="try-scenario-title" className="grid scroll-mt-20 gap-2 rounded-2xl border border-[#d3c9ef] bg-[#f0edff] p-3 text-[#171b37]">

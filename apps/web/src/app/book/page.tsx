@@ -36,7 +36,7 @@ function TripSetup() {
         initialDropoff={initialDropoff}
         initialMaxFare={previous.data?.policy.max_total_fare_inr}
         initialScenario={searchParams.get('scenario') && (!editId || searchParams.get('scenario') === previous.data?.scenario) ? searchParams.get('scenario')! : undefined}
-        initialAutoRebook={Boolean(previous.data?.policy.auto_rebook_on_confirmed_driver_cancel)}
+        initialAutoRebook={previous.data?.policy.auto_rebook_on_confirmed_driver_cancel}
       />
     </div>
   );

@@ -76,6 +76,7 @@ export function CompareScreen() {
   const retryRecommendation = (snapshot: Journey, excluded: string[]) =>
     recommendRide({ ...snapshot, quotes: snapshot.quotes.filter(quote => !excluded.includes(quote.quote_id)) });
   const recommended = journey && retryRecommendation(journey, declinedQuotes);
+  const autoRecovery = !!journey?.policy.auto_rebook_on_confirmed_driver_cancel && journey.policy.max_recovery_attempts > 0;
   const canBook = journey?.state === 'WAITING_FOR_RIDE' && !journey.booking_uncertain && !journey.active_ride_id;
   const listedQuotes = journey?.quotes.filter((quote) => quote.quote_id !== recommended?.quote_id) ?? [];
   const allOverBudget = !!journey?.quotes.length && journey.quotes.every((quote) => !isQuoteWithinPolicy(quote, journey.policy));
@@ -312,16 +313,19 @@ export function CompareScreen() {
               </div>
             )}
 
-            {canBook && recommended && journey.policy.auto_rebook_on_confirmed_driver_cancel && journey.policy.max_recovery_attempts > 0 && (
-              <p className="mb-3 text-sm text-[#475673]">
-                Auto-rebooking is on for confirmed driver cancellations.
-              </p>
+            {canBook && recommended && !attempt && !refreshQuotes && (
+              <div id="booking-recovery-policy" className="mb-3 rounded-xl border border-[#cdd9fc] bg-[#f4f6ff] p-3 text-sm text-[#36415f]">
+                <p className="font-bold text-[#171b37]">{autoRecovery ? 'Auto-rebooking is on for confirmed driver cancellations.' : 'Auto-rebooking is off.'}</p>
+                {autoRecovery && <p className="mt-1">By selecting Book, you allow RIDE &amp; SEEK to automatically book an eligible replacement within your ₹{journey.policy.max_total_fare_inr.toLocaleString('en-IN')} max fare if your driver cancels.</p>}
+                <p className="mt-1">If the driver stops moving, we’ll ask before switching.</p>
+              </div>
             )}
             <Button
               variant="primary"
               size="lg"
               fullWidth
               data-help={canBook && recommended && !refreshQuotes && !attempt ? 'book-ride' : undefined}
+              aria-describedby={canBook && recommended && !refreshQuotes && !attempt ? 'booking-recovery-policy' : undefined}
               loading={isBooking}
               loadingText="Confirming simulated ride…"
               disabled={canBook && !attempt && (isFetching || (!!recommended && !!error))}
