@@ -41,7 +41,7 @@
 
 .title {
   margin: 0;
-  color: #fffdf8;
+  color: #fff;
   font-size: clamp(1.75rem, 6.35vw, 4.5rem);
   font-weight: 900;
   line-height: 1;
@@ -156,7 +156,6 @@
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .title,
   .tagline,
   .action {
     animation: enter .55s .14s cubic-bezier(.22, 1, .36, 1) both;

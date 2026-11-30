@@ -15,7 +15,8 @@ for (const width of [320, 390, 1366]) {
     await expect(page.locator('header').locator(taxiLogo)).toBeVisible();
     const introTitle = page.getByRole('heading', { name: 'RIDE & SEEK', exact: true });
     await expect(introTitle).toBeInViewport();
-    await expect(introTitle).toHaveCSS('color', 'rgb(255, 253, 248)');
+    await expect(introTitle).toHaveCSS('color', 'rgb(255, 255, 255)');
+    await expect(introTitle).toHaveCSS('opacity', '1');
     await expect(page.locator('html')).toHaveCSS('scroll-behavior', 'smooth');
     await expect(page.locator('main .ride-screen')).toHaveCSS('animation-name', 'ride-reveal');
     await page.getByRole('link', { name: 'How it works' }).click();
