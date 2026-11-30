@@ -281,7 +281,7 @@ for (const { width, height } of viewports) {
     await expect(page.getByRole('button', { name: 'Find my ride' })).toBeEnabled();
 
     const creation = page.waitForResponse(
-      (res) => res.request().method() === 'POST' && new URL(res.url()).pathname === '/api/v1/journeys',
+      (res) => res.request().method() === 'POST' && new URL(res.url()).pathname.endsWith('/api/v1/journeys'),
     );
     await picker.selectOption('S15');
     await page.getByRole('button', { name: 'Find my ride' }).click();
