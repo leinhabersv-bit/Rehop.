@@ -40,20 +40,15 @@
 }
 
 .title {
+  width: min(100%, 35rem);
   margin: 0;
-  color: #fffdf8;
-  font-size: clamp(3.5rem, 11.2vw, 8.25rem);
-  font-weight: 950;
-  line-height: .88;
-  letter-spacing: -.08em;
 }
 
-.title span {
-  display: inline-block;
-}
-
-.amp {
-  color: #ffb27d;
+.logo {
+  display: block;
+  width: 100%;
+  height: auto;
+  mix-blend-mode: screen;
 }
 
 .tagline {
@@ -122,10 +117,6 @@
     padding-bottom: 1.5rem;
   }
 
-  .title .secondLine {
-    display: block;
-  }
-
 
 }
 
@@ -148,8 +139,7 @@
   }
 
   .title {
-    font-size: clamp(3.25rem, 15vw, 4.5rem);
-    line-height: .89;
+    width: min(100%, 20rem);
   }
 
   .tagline {

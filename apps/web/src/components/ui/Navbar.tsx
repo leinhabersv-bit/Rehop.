@@ -2,10 +2,11 @@
 
 import Link from 'next/link';
 import { useSyncExternalStore } from 'react';
-import { ArrowLeft, ArrowRight, ArrowUpRight, CalendarPlus, CarFront, House } from 'lucide-react';
+import { ArrowLeft, ArrowRight, CalendarPlus, CarFront, House } from 'lucide-react';
 import { usePathname } from 'next/navigation';
 import { useActiveRide } from '@/components/journey/ActiveRide';
 import { GuidedHelp } from './GuidedHelp';
+import { RideLogo } from './RideLogo';
 
 interface BrowserNavigation extends EventTarget {
   readonly canGoBack: boolean;
@@ -52,11 +53,8 @@ export function Navbar() {
   const booking = path === '/book' || path === '/compare' || path === '/quotes';
   const currentTab = primary?.href === path ? path : rides ? '/trips' : booking && !active ? '/book' : path;
   const directions = useSyncExternalStore(subscribeToHistory, availableDirections, () => 0);
-  const brandClass = 'inline-flex min-h-11 shrink-0 items-center gap-1.5 whitespace-nowrap text-xs font-black tracking-tight text-[#171b37] sm:min-h-0 sm:gap-2 sm:text-xl';
-  const brand = <>
-    <span className="grid size-7 shrink-0 place-items-center rounded-[10px] bg-[#173ed7] text-[#ffb27d] sm:size-9 sm:rounded-[11px]"><ArrowUpRight size={21} strokeWidth={3} aria-hidden="true" /></span>
-    RIDE &amp; SEEK
-  </>;
+  const brandClass = 'inline-flex min-h-11 shrink-0 items-center rounded-lg focus-visible:outline-2 focus-visible:outline-[#173ed7]';
+  const brand = <RideLogo className="h-auto w-[5.75rem] rounded-md sm:w-[6.875rem]" decorative={!checking} priority />;
   return (
     <>
       <header className="sticky top-0 z-50 border-b border-[#d9dbe7] bg-[#fff9f0]/95 backdrop-blur">
