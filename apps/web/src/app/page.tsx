@@ -41,7 +41,7 @@ function PlaceOptions({ places, blocked }: { places: string[]; blocked: string }
 }
 
 export default function HomePage() {
-  const { active, receiptId } = useActiveRide();
+  const { active, cancelledRide, receiptId } = useActiveRide();
   const tracking = active ? `/journey/${encodeURIComponent(active.id)}` : undefined;
   const router = useRouter();
   const locations = useQuery({ queryKey: ['locations'], queryFn: api.locations, staleTime: 60_000, enabled: !active });
@@ -60,7 +60,7 @@ export default function HomePage() {
 
   return (
     <div className="mx-auto max-w-6xl space-y-5 pb-8 max-sm:space-y-3 max-sm:pb-4 lg:space-y-7">
-      <RideUpdate ride={active} receiptId={receiptId} />
+      <RideUpdate ride={active ?? cancelledRide} receiptId={receiptId} />
       <RideIntro tracking={tracking} />
       {!active && <div className="grid items-stretch gap-5 max-sm:gap-3 lg:grid-cols-[.92fr_1.08fr] lg:gap-7">
         <section id="trip-planner" tabIndex={-1} aria-labelledby="home-title" className="min-w-0 scroll-mt-28 rounded-[28px] bg-[#fffdf8] p-5 max-sm:scroll-mt-[4.125rem] max-sm:rounded-3xl max-sm:border max-sm:border-[#ece2d7] max-sm:p-4 max-sm:shadow-[0_8px_24px_#171b370a] sm:scroll-mt-20 sm:p-8">

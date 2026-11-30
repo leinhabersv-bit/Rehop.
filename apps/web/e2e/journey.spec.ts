@@ -489,12 +489,19 @@ test('cancelling an active ride restores the normal navigation', async ({ page }
 for (const width of [390, 1366]) {
 test(`catch-up and a declined booking keep the rider informed at ${width}px`, async ({ page }) => {
   await page.setViewportSize({ width, height: 900 });
-  const id = await prepareManualBooking(page);
+  await page.goto(`${web}/book`);
+  await page.getByRole('button', { name: 'Recommended · Driver gets stuck' }).click();
+  await page.getByRole('button', { name: 'Find my ride' }).click();
+  const id = await reachQuotes(page);
   const riderIds: string[] = [];
   const keys: string[] = [];
+  const quoteIds: string[] = [];
   await page.route(`**/journeys/${id}/book`, (route) => {
     riderIds.push(route.request().headers()['x-ride-rider']);
-    keys.push(route.request().postDataJSON().idempotency_key);
+    const data = route.request().postDataJSON();
+    keys.push(data.idempotency_key);
+    quoteIds.push(data.quote_id);
+    if (keys.length === 3) return route.continue();
     return route.fulfill({ status: 409, json: { error: {
       code: keys.length === 1 ? 'PLAYBACK_CATCHING_UP' : 'BOOKING_FAILED',
       message: 'Provider response.',
@@ -504,13 +511,19 @@ test(`catch-up and a declined booking keep the rider informed at ${width}px`, as
   const alert = page.getByRole('region', { name: 'Recommended ride' }).getByRole('alert');
   await expect(alert).toContainText('Ride playback is catching up.');
   await page.getByRole('button', { name: 'Retry original request' }).click();
-  await expect(alert).toContainText('Provider couldn’t confirm this ride. Try another option.');
+  await expect(alert).toContainText('Review the next eligible ride');
+  await expect(alert).toBeInViewport();
+  await expect(page.getByText('Booking declined', { exact: true })).toBeVisible();
   expect(riderIds[0]).toMatch(/^[0-9a-f-]{36}$/);
   expect(riderIds).toEqual([riderIds[0], riderIds[0]]);
   expect(keys).toEqual([keys[0], keys[0]]);
   await expect(page.getByRole('dialog', { name: 'Booking progress' })).toHaveCount(0);
-  await page.getByRole('button', { name: 'Review trip details' }).click();
-  await expect(page).toHaveURL(`${web}/book?edit=${id}`);
-  await expect(page.getByRole('button', { name: 'Find my ride' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Book', exact: true })).toHaveCount(1);
+  expect(quoteIds[1]).toBe(quoteIds[0]);
+  await bookRecommended(page);
+  expect(quoteIds[2]).not.toBe(quoteIds[0]);
+  expect(keys[2]).not.toBe(keys[0]);
+  await expect(page).toHaveURL(`${web}/journey/${id}`);
+  await expect(page.getByRole('heading', { name: 'Your pickup' })).toBeVisible();
 });
 }

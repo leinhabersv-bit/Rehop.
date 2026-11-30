@@ -17,6 +17,7 @@ const serverSnapshot = () => null;
 
 const ActiveRideContext = createContext<{
   active?: Journey;
+  cancelledRide?: Journey;
   receiptId?: string;
   checking: boolean;
   bookingHandoff: boolean;
@@ -61,6 +62,7 @@ export function ActiveRideProvider({ children }: { children: ReactNode }) {
   const activeId = active?.id;
   const pending = pendingId ? rides.find((ride) => ride?.id === pendingId) : undefined;
   const pendingState = pending?.state;
+  const cancelledRide = pendingState === 'EXHAUSTED' && pending?.last_ride?.state === 'DRIVER_CANCELLED' ? pending : undefined;
   const receiptId = pending?.state === 'PICKUP_CONFIRMED' && arrivals[pending.id] <= now ? pending.id : undefined;
 
   useEffect(() => {
@@ -68,10 +70,10 @@ export function ActiveRideProvider({ children }: { children: ReactNode }) {
   }, [activeId]);
 
   useEffect(() => {
-    if (pendingId && (pendingState === 'USER_CANCELLED' || pendingState === 'EXHAUSTED')) {
+    if (pendingId && (pendingState === 'USER_CANCELLED' || (pendingState === 'EXHAUSTED' && !cancelledRide))) {
       clearPendingTrip(pendingId);
     }
-  }, [pendingId, pendingState]);
+  }, [pendingId, pendingState, cancelledRide]);
 
   useEffect(() => {
     const updateClock = () => setNow(Date.now());
@@ -85,7 +87,7 @@ export function ActiveRideProvider({ children }: { children: ReactNode }) {
 
   const checking = raw === null || queries.some((query) => query.isPending);
   return <ActiveRideContext.Provider value={{
-    active, receiptId, checking, bookingHandoff, setBookingHandoff, arrivals, now, entries: ids.map((id, i) => ({ id, query: queries[i] })),
+    active, cancelledRide, receiptId, checking, bookingHandoff, setBookingHandoff, arrivals, now, entries: ids.map((id, i) => ({ id, query: queries[i] })),
   }}>{children}</ActiveRideContext.Provider>;
 }
 

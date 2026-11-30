@@ -51,11 +51,17 @@ export function CompareScreen() {
   const [isBooking, setIsBooking] = useState(false);
   const [bookingConfirmed, setBookingConfirmed] = useState(false);
   const [refreshQuotes, setRefreshQuotes] = useState(false);
+  const [declined, setDeclined] = useState<{ journeyId: string; quoteIds: string[] }>();
+  const declinedQuotes = declined && declined.journeyId === queryJourneyId ? declined.quoteIds : [];
   useEffect(() => () => setBookingHandoff(false), [setBookingHandoff]);
   const [bookingError, setBookingError] = useState<string | null>(null);
   const [hasOtherRide, setHasOtherRide] = useState(false);
 
   const inFlight = useRef(false);
+  const errorNotice = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!isBooking && bookingError) errorNotice.current?.scrollIntoView({ block: 'nearest' });
+  }, [isBooking, bookingError]);
   const [retryReady, setRetryReady] = useState(false);
   const [pendingAttempt, setPendingAttempt] = useState<{
     journeyId: string;
@@ -67,7 +73,9 @@ export function CompareScreen() {
   const blocked = journey?.booking_uncertain || journey?.state === 'RECONCILING';
   const attempt = !blocked && pendingAttempt?.journeyId === queryJourneyId ? pendingAttempt : null;
 
-  const recommended = journey && recommendRide(journey);
+  const retryRecommendation = (snapshot: Journey, excluded: string[]) =>
+    recommendRide({ ...snapshot, quotes: snapshot.quotes.filter(quote => !excluded.includes(quote.quote_id)) });
+  const recommended = journey && retryRecommendation(journey, declinedQuotes);
   const canBook = journey?.state === 'WAITING_FOR_RIDE' && !journey.booking_uncertain && !journey.active_ride_id;
   const listedQuotes = journey?.quotes.filter((quote) => quote.quote_id !== recommended?.quote_id) ?? [];
   const allOverBudget = !!journey?.quotes.length && journey.quotes.every((quote) => !isQuoteWithinPolicy(quote, journey.policy));
@@ -159,15 +167,22 @@ export function CompareScreen() {
       const catchingUp = err instanceof ApiError && err.code === 'PLAYBACK_CATCHING_UP';
       setRetryReady(catchingUp);
       setPendingAttempt(ambiguous || providerUncertain || catchingUp ? { ...request, providerUncertain } : null);
-      const invalidQuote = err instanceof ApiError && ['BOOKING_FAILED', 'QUOTE_EXPIRED', 'QUOTE_NOT_FOUND'].includes(err.code);
+      const declinedByProvider = err instanceof ApiError && err.code === 'BOOKING_FAILED';
+      const invalidQuote = declinedByProvider || (err instanceof ApiError && ['QUOTE_EXPIRED', 'QUOTE_NOT_FOUND'].includes(err.code));
+      const excluded = [...declinedQuotes, request.quoteId];
+      if (declinedByProvider) setDeclined({ journeyId: request.journeyId, quoteIds: excluded });
       setRefreshQuotes(invalidQuote);
-      setBookingError(err instanceof ApiError && err.code === 'BOOKING_FAILED' ? 'Provider couldn’t confirm this ride. Try another option.'
+      setBookingError(declinedByProvider ? 'The provider declined your booking. You have no confirmed ride.'
         : invalidQuote ? 'This offer could not be confirmed. Review the trip to get fresh estimates.'
         : ambiguous || providerUncertain
         ? 'The booking outcome is unknown. Check status before continuing.'
         : err.message);
       try {
-        acceptSnapshot(await api.journey(request.journeyId));
+        const latest = await api.journey(request.journeyId);
+        if (!acceptSnapshot(latest) && declinedByProvider && retryRecommendation(latest, excluded)) {
+          setRefreshQuotes(false);
+          setBookingError('The provider declined your booking. Review the next eligible ride below and book it if it works for you.');
+        }
       } catch {
         // Retain the original request so any transport retry uses the same idempotency key.
       }
@@ -261,6 +276,13 @@ export function CompareScreen() {
 
         {journey && (
           <section aria-labelledby="ride-choice" id="book-recommendation" className="min-w-0 scroll-mt-24 rounded-3xl border border-[#173ed7]/40 bg-white p-5 max-sm:border-[#d9e0f6] max-sm:p-4 max-sm:shadow-[0_8px_24px_#171b370a] sm:p-7">
+            {bookingError && <div ref={errorNotice} role="alert" className="mb-4 flex scroll-mt-24 items-start gap-2 rounded-xl border border-[#e5acb9] bg-[#fff2f4] p-3 text-sm font-semibold text-[#86213b]">
+              <AlertCircle size={18} className="shrink-0" aria-hidden="true" />
+              <div>
+                <p>{bookingError}</p>
+                {hasOtherRide && <Link href="/trips" className="mt-1 inline-block font-bold text-[#173ed7] underline">View your rides</Link>}
+              </div>
+            </div>}
             {canBook && recommended ? (
               <>
                 <h2 id="ride-choice" className="flex items-center gap-2 text-lg font-bold max-sm:text-[#173ed7]">
@@ -295,14 +317,6 @@ export function CompareScreen() {
                 Auto-rebooking is on for confirmed driver cancellations.
               </p>
             )}
-            {bookingError && <div role="alert" className="mb-4 flex items-start gap-2 rounded-xl border border-[#d9dbe7]/40 bg-[#edf1ff] p-3 text-sm text-[#475673]">
-              <AlertCircle size={17} className="shrink-0" aria-hidden="true" />
-              <div>
-                <p>{bookingError}</p>
-                {hasOtherRide && <Link href="/trips" className="mt-1 inline-block font-bold text-[#173ed7] underline">View your rides</Link>}
-              </div>
-            </div>}
-
             <Button
               variant="primary"
               size="lg"
@@ -333,7 +347,8 @@ export function CompareScreen() {
                 <li key={quote.quote_id} className="grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-x-3 py-3 text-sm sm:gap-x-6">
                   <span className="font-bold text-[#171b37]">
                     {providerName[quote.provider]}
-                    {isQuoteExpired(quote, Date.parse(journey.simulated_time)) ? <span className="block text-xs font-medium text-[#475673]">Expired</span> :
+                    {declinedQuotes.includes(quote.quote_id) ? <span className="block text-xs font-medium text-[#86213b]">Booking declined</span> :
+                      isQuoteExpired(quote, Date.parse(journey.simulated_time)) ? <span className="block text-xs font-medium text-[#475673]">Expired</span> :
                       !isQuoteWithinPolicy(quote, journey.policy) && <span className="block text-xs font-medium text-[#8c3651]">Above max fare</span>}
                   </span>
                   <span className="text-[#475673]">{Math.max(1, Math.ceil(quote.pickup_eta_sec / 60))} min pickup</span>

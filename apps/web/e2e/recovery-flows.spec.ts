@@ -148,7 +148,7 @@ for (const { width, height } of viewports) {
       .getByRole('button', { name: 'Driver cancels' }).click();
 
     const pickup = page.getByRole('region', { name: 'Pickup status' });
-    await expect(pickup.getByRole('status').filter({ hasText: 'Your driver cancelled' })).toBeVisible();
+    await expect(pickup.getByRole('status').filter({ hasText: 'Your driver cancelled' })).toBeInViewport();
     await expect(pickup.getByRole('button', { name: 'Review replacement' })).toBeVisible();
     await assertFitsViewport(page, width);
 
@@ -160,7 +160,12 @@ for (const { width, height } of viewports) {
     await expect(page.getByRole('button', { name: /^(Book|Confirm boarding|Approve.*)$/i })).toHaveCount(0);
     await assertFitsViewport(page, width);
 
-    const retryLink = pickup.getByRole('link', { name: 'Get a new ride' });
+    await page.goto(`${web}/home`);
+    const update = page.getByRole('region', { name: 'Ride update' });
+    await expect(update.getByRole('status')).toContainText('Your driver cancelled');
+    await expect(update.getByRole('status')).toContainText('You have no confirmed ride.');
+    await expect(update).toBeInViewport();
+    const retryLink = update.getByRole('link', { name: 'Get a new ride' });
     await expect(retryLink).toBeVisible();
     await retryLink.click();
     await expect(page).toHaveURL(`${web}/book?edit=${encodeURIComponent(id)}`);
