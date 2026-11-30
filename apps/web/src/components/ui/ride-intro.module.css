@@ -39,21 +39,13 @@
   padding-bottom: clamp(4.5rem, 8vw, 5.5rem);
 }
 
-.title {
-  width: min(100%, 35rem);
-  margin: 0;
-}
-
-.logo {
-  display: block;
-  width: 100%;
-  height: auto;
-}
-
 .tagline {
-  margin: 1rem 0 1.25rem;
+  margin: 0 0 1.25rem;
   color: #fffdf8;
   font-size: clamp(1rem, 2.1vw, 1.4rem);
+  font-weight: 600;
+  letter-spacing: normal;
+  line-height: 1.3;
 }
 
 .actions {
@@ -137,12 +129,8 @@
     padding: 1.125rem;
   }
 
-  .title {
-    width: min(100%, 20rem);
-  }
-
   .tagline {
-    margin: .65rem 0 .9rem;
+    margin-bottom: .9rem;
   }
 
   .action {
@@ -155,10 +143,6 @@
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .title {
-    animation: enter .7s cubic-bezier(.22, 1, .36, 1) both;
-  }
-
   .tagline,
   .action {
     animation: enter .55s .14s cubic-bezier(.22, 1, .36, 1) both;
