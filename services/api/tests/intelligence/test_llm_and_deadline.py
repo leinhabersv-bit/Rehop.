@@ -79,6 +79,64 @@ def test_model_cannot_supply_unmentioned_location(monkeypatch):
     assert parsed.requires_confirmation
 
 
+@pytest.mark.parametrize(
+    ("text", "expected_fare"),
+    [
+        ("From VIT Chennai to Chennai Airport under ₹400", 400),
+        ("From VIT Chennai to Chennai Airport below Rs. 550", 550),
+        ("From VIT Chennai to Chennai Airport max 650", 650),
+        ("From VIT Chennai to Chennai Airport within ₹500", 500),
+        ("From VIT Chennai to Chennai Airport ₹450 max", 450),
+        ("From VIT Chennai to Chennai Airport INR 600 limit", 600),
+    ],
+)
+def test_intent_parser_extracts_explicit_fare_budget(monkeypatch, text, expected_fare):
+    monkeypatch.delenv("OPENAI_API_KEY", raising=False)
+    monkeypatch.delenv("LLM_API_KEY", raising=False)
+    parsed = parse_ride_intent(text, LOCATIONS)
+    assert parsed.pickup == "VIT Chennai"
+    assert parsed.dropoff == "Chennai Airport"
+    assert parsed.max_fare_inr == expected_fare
+    assert parsed.source == "rule_fallback"
+
+
+def test_intent_parser_does_not_infer_budget_from_time_or_omitted_budget(monkeypatch):
+    monkeypatch.delenv("OPENAI_API_KEY", raising=False)
+    monkeypatch.delenv("LLM_API_KEY", raising=False)
+    parsed = parse_ride_intent("From VIT Chennai to Chennai Airport within 15 minutes", LOCATIONS)
+    assert parsed.need_in_minutes == 15
+    assert parsed.max_fare_inr is None
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "From VIT Chennai to Chennai Airport under ₹300 or under ₹500",
+        "From VIT Chennai to Chennai Airport under ₹0",
+        "From VIT Chennai to Chennai Airport under ₹100001",
+    ],
+)
+def test_intent_parser_ignores_unclear_or_out_of_range_budget(monkeypatch, text):
+    monkeypatch.delenv("OPENAI_API_KEY", raising=False)
+    monkeypatch.delenv("LLM_API_KEY", raising=False)
+    parsed = parse_ride_intent(text, LOCATIONS)
+    assert parsed.max_fare_inr is None
+
+
+def test_model_cannot_supply_unmentioned_fare_budget(monkeypatch):
+    mock_llm_reply(
+        monkeypatch,
+        '{"pickup":"VIT Chennai","dropoff":"Chennai Airport","need_in_minutes":15,"max_fare_inr":450}',
+    )
+    parsed = parse_ride_intent("From VIT Chennai to Chennai Airport within 15 minutes", LOCATIONS)
+    assert parsed.pickup == "VIT Chennai"
+    assert parsed.dropoff == "Chennai Airport"
+    assert parsed.need_in_minutes == 15
+    assert parsed.max_fare_inr is None
+    assert parsed.source == "rule_fallback"
+    assert parsed.requires_confirmation is True
+
+
 def test_explanation_rejects_llm_invented_numbers(monkeypatch):
     mock_llm_reply(monkeypatch, '{"explanation":"Your ETA is 200 minutes and fare is 9000"}')
     checked = explain_with_verified_numbers("Pickup risk is increasing.", [300])

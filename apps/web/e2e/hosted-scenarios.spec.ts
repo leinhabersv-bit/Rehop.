@@ -14,6 +14,7 @@ for (const width of [390, 1366]) {
       await expect(page.getByRole('link', { name: 'See practice scenarios' })).toBeInViewport();
       await expect(page.getByRole('button', { name: 'Find my ride' })).toBeInViewport({ ratio: 1 });
       await picker.selectOption(scenario);
+      await expect(picker).toHaveValue(scenario);
 
       const creation = page.waitForResponse(response => response.request().method() === 'POST' &&
         new URL(response.url()).searchParams.get('scenario') === scenario);

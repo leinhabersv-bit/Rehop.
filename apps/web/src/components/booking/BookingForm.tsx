@@ -61,6 +61,12 @@ export function BookingForm({
   const availableLocations: Location[] = locationData?.locations ?? [];
 
   const [scenarioId, setScenarioId] = useState(initialScenario);
+  const scenarioSelectRef = useRef<HTMLSelectElement>(null);
+  const scenarioRef = useRef(initialScenario);
+  const selectScenario = (next: string) => {
+    scenarioRef.current = next;
+    setScenarioId(next);
+  };
   const scenarios = useQuery({
     queryKey: ['demo-scenarios'],
     queryFn: api.demoScenarios,
@@ -153,9 +159,13 @@ export function BookingForm({
         max_total_fare_inr: parsedFare,
         auto_rebook_on_confirmed_driver_cancel: autoRebook,
       };
-      const journey = await api.createJourney(fromLoc, toLoc, policy, calculateNeedBy(DEFAULT_PICKUP_WAIT), scenarioId);
+      const domScenario = scenarioSelectRef.current?.value;
+      const resolvedScenario = (domScenario && (domScenario === 'S01' || demoOptions.some((o) => o.id === domScenario)))
+        ? domScenario
+        : scenarioRef.current || scenarioId;
+      const journey = await api.createJourney(fromLoc, toLoc, policy, calculateNeedBy(DEFAULT_PICKUP_WAIT), resolvedScenario);
       const params = new URLSearchParams({ journey: journey.id });
-      if (scenarioId !== 'S01') params.set('scenario', scenarioId);
+      if (resolvedScenario !== 'S01') params.set('scenario', resolvedScenario);
       startTransition(() => {
         router.push(`/compare?${params}`);
       });
@@ -236,7 +246,7 @@ export function BookingForm({
             <div data-help="scenario" className="grid gap-1">
               <h3 id="try-scenario-title" className="text-sm font-extrabold text-[#382b70]">Try a scenario</h3>
               {recommendedScenario && <button type="button" aria-pressed={scenarioId === recommendedScenario.id}
-                onClick={() => setScenarioId(recommendedScenario.id)}
+                onClick={() => selectScenario(recommendedScenario.id)}
                 className="min-h-11 rounded-xl bg-[#fffdf8] px-3 text-left text-sm font-bold text-[#382b70] ring-1 ring-inset ring-[#b8a8e2] hover:bg-white focus-visible:outline-2 focus-visible:outline-[#563580] aria-pressed:bg-[#e0d7fb]">
                 Recommended · {recommendedScenario.title}
               </button>}
@@ -245,9 +255,9 @@ export function BookingForm({
             {scenarios.isError && <p role="alert" className="text-sm text-[#a42644]">Scenarios are unavailable. <button type="button" className="underline" onClick={() => void scenarios.refetch()}>Try again</button></p>}
             {scenarios.isSuccess && demoOptions.length === 0 && <p className="text-sm text-[#475673]">No scenarios are available right now.</p>}
             <label htmlFor="pickup-scenario" className="text-sm font-semibold">Pickup scenario</label>
-            <select id="pickup-scenario" aria-describedby="pickup-scenario-description"
-              value={scenarioId} onChange={event => setScenarioId(event.target.value)}
-              className="min-h-11 w-full min-w-0 rounded-xl border border-[#a5b4d4] bg-white px-3 text-base">
+            <select id="pickup-scenario" ref={scenarioSelectRef} aria-describedby="pickup-scenario-description"
+              value={scenarioId} onChange={(e) => selectScenario(e.target.value)}
+              className="min-h-11 w-full min-w-0 scroll-mb-36 rounded-xl border border-[#a5b4d4] bg-white px-3 text-base">
               <option value="S01">Standard pickup</option>
               {scenarioId !== 'S01' && !selectedScenario && <option value={scenarioId} disabled>Unavailable scenario</option>}
               {demoOptions.map(option => <option key={option.id} value={option.id}>{option.title}</option>)}

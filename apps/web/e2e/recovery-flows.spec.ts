@@ -272,4 +272,66 @@ for (const { width, height } of viewports) {
     await expect(s07Link).toHaveAttribute('href', `/book?edit=${encodeURIComponent(s07.journey.id)}`);
     await assertFitsViewport(page, width);
   });
+
+  test(`rapid scenario-picker selection submits S15 at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await page.goto(`${web}/book`);
+    const picker = page.getByLabel('Pickup scenario');
+    await expect(picker.locator('option:not(:disabled)')).toHaveCount(5);
+    await expect(page.getByRole('button', { name: 'Find my ride' })).toBeEnabled();
+
+    const creation = page.waitForResponse(
+      (res) => res.request().method() === 'POST' && new URL(res.url()).pathname === '/api/v1/journeys',
+    );
+    await picker.selectOption('S15');
+    await page.getByRole('button', { name: 'Find my ride' }).click();
+    const created = await creation;
+    expect(new URL(created.url()).searchParams.get('scenario')).toBe('S15');
+    expect(created.status()).toBe(201);
+
+    await expect(page.getByText('This practice ride runs at 20× after booking.')).toBeVisible();
+    await assertFitsViewport(page, width);
+  });
+
+  test(`AI max-fare flow supports explicit edit and omits invented budget at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await page.goto(`${web}/book`);
+    await expect(page.getByRole('button', { name: 'Find my ride' })).toBeEnabled();
+    await assertFitsViewport(page, width);
+
+    const summary = page.getByText('Describe your trip with AI', { exact: true });
+    await summary.click();
+    await page.getByLabel('Describe your ride').fill('From VIT Chennai to Chennai Airport, under ₹350');
+    await page.getByRole('button', { name: /interpret/i }).click();
+
+    const reviewHeading = page.getByRole('heading', { name: 'Review your ride request' });
+    await expect(reviewHeading).toBeVisible();
+    const reviewCard = reviewHeading.locator('..').locator('..');
+    await expect(reviewCard.getByText('₹350', { exact: true })).toBeVisible();
+
+    await reviewCard.getByRole('button', { name: 'Quick edit' }).click();
+    await reviewCard.getByLabel('Suggested max fare (₹)').fill('200');
+    await reviewCard.getByRole('button', { name: 'Use these trip details' }).click();
+
+    await expect(page.getByLabel('Max fare (₹)')).toHaveValue('200');
+    await page.getByRole('button', { name: 'Find my ride' }).click();
+
+    await expect(page.getByRole('heading', { name: 'No rides within your budget' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Book', exact: true })).toHaveCount(0);
+    await assertFitsViewport(page, width);
+
+    await page.goto(`${web}/book`);
+    await expect(page.getByRole('button', { name: 'Find my ride' })).toBeEnabled();
+    await page.getByText('Describe your trip with AI', { exact: true }).click();
+    await page.getByLabel('Describe your ride').fill('From VIT Chennai to Chennai Airport');
+    await page.getByRole('button', { name: /interpret/i }).click();
+
+    await expect(reviewHeading).toBeVisible();
+    await expect(reviewCard.getByText('Max fare (₹)')).toHaveCount(0);
+    await expect(reviewCard.getByText(/₹/)).toHaveCount(0);
+
+    await reviewCard.getByRole('button', { name: 'Use these trip details' }).click();
+    await expect(page.getByLabel('Max fare (₹)')).toHaveValue('650');
+    await assertFitsViewport(page, width);
+  });
 }
