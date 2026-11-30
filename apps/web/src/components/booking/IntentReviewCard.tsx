@@ -19,6 +19,7 @@ export interface IntentReviewCardProps {
   onConfirmAndFind: (confirmedValues: {
     pickup: string;
     dropoff: string;
+    maxFare?: number | null;
   }) => void;
   onEditManually: () => void;
   className?: string;
@@ -36,15 +37,20 @@ export function IntentReviewCard({
   // Editable fields within the review card
   const [pickup, setPickup] = useState(intent.pickup ?? '');
   const [dropoff, setDropoff] = useState(intent.dropoff ?? '');
+  const [maxFare, setMaxFare] = useState<string>(intent.max_fare_inr ? String(intent.max_fare_inr) : '');
   const [isEditing, setIsEditing] = useState(!intent.pickup || !intent.dropoff);
-  const fieldsCount = [intent.pickup, intent.dropoff].filter(Boolean).length;
+  const fieldsCount = [intent.pickup, intent.dropoff, intent.max_fare_inr].filter(Boolean).length;
   const validRoute = pickup !== dropoff && locations.some((item) => item.label === pickup)
     && locations.some((item) => item.label === dropoff);
+  const validMaxFare = !maxFare.trim()
+    || (Number.isFinite(Number(maxFare)) && Number(maxFare) >= 1 && Number(maxFare) <= 100000);
 
   const handleConfirm = () => {
+    if (!validMaxFare) return;
     onConfirmAndFind({
       pickup,
       dropoff,
+      maxFare: maxFare.trim() ? Number(maxFare) : null,
     });
   };
 
@@ -157,6 +163,33 @@ export function IntentReviewCard({
             )}
           </div>
 
+          {/* Max fare */}
+          {(intent.max_fare_inr != null || isEditing) && (
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 py-1.5 border-b border-[#d9dbe7]/60">
+              <span className="text-xs font-semibold text-[#475673] flex items-center gap-2">
+                Max fare (₹)
+              </span>
+              {isEditing ? (
+                <input
+                  aria-label="Suggested max fare (₹)"
+                  type="number"
+                  inputMode="numeric"
+                  min={1}
+                  max={100000}
+                  step={1}
+                  value={maxFare}
+                  onChange={(event) => setMaxFare(event.target.value)}
+                  placeholder="Optional"
+                  className="rounded-lg bg-[#fffdf8] border border-[#d9dbe7] px-3 py-2 text-sm text-[#171b37] w-full sm:w-32"
+                />
+              ) : (
+                <span className="text-sm font-bold text-[#171b37]">
+                  {maxFare.trim() ? `₹${maxFare}` : 'Not set'}
+                </span>
+              )}
+            </div>
+          )}
+
         </div>
       </div>
 
@@ -168,7 +201,7 @@ export function IntentReviewCard({
           size="lg"
           fullWidth
           onClick={handleConfirm}
-          disabled={!validRoute}
+          disabled={!validRoute || !validMaxFare}
           className="!bg-[#173ed7] !text-white !border-[#173ed7] font-extrabold shadow-[0_0_24px_rgba(39,59,119,0.12)]"
           rightIcon={<ArrowRight className="h-4 w-4" />}
         >

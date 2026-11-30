@@ -58,6 +58,7 @@ describe('Versioned journey actions', () => {
 
   it.each([
     () => api.setPlaybackSpeed('journey-1', 20),
+    () => api.pause('journey-1'),
     () => api.practice('journey-1', 'ride-1', 'pickup'),
     () => api.approve('journey-1', true, 12),
   ])('gives a clear message when an action belongs to another session', async (action) => {
@@ -69,5 +70,22 @@ describe('Versioned journey actions', () => {
       status: 403,
       message: 'This ride belongs to another session. Book a new ride to try the demo.',
     });
+  });
+
+  it('sends POST /api/v1/journeys/.../pause with X-Ride-Rider', async () => {
+    vi.stubGlobal('window', {});
+    const fetch = vi.fn<(url: string, options: RequestInit) => Promise<Response>>(
+      async () => Response.json({ playing: false, speed: 20 }),
+    );
+    vi.stubGlobal('fetch', fetch);
+
+    const result = await api.pause('journey-1');
+
+    expect(result).toEqual({ playing: false, speed: 20 });
+    expect(fetch).toHaveBeenCalledTimes(1);
+    const [url, options] = fetch.mock.calls[0];
+    expect(new URL(url).pathname).toBe('/api/v1/journeys/journey-1/pause');
+    expect(options.method).toBe('POST');
+    expect(new Headers(options.headers).get('X-Ride-Rider')).toBe('test-rider');
   });
 });

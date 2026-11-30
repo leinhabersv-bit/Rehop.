@@ -62,7 +62,45 @@ function recoveryStatus(journey: Journey, event?: Event): string | null {
     if (event?.payload.original_cancellation_confirmed === true) {
       return 'The original cancellation was confirmed. The replacement booking failed, so you have no confirmed ride.';
     }
+    if (event?.type === 'RECOVERY_EXHAUSTED') {
+      const reason = event.payload.reason;
+      if (reason === 'RIDER_DECLINED_REPLACEMENT') {
+        return 'You declined the backup. You have no confirmed ride.';
+      }
+      if (reason === 'NO_ELIGIBLE_BACKUP') {
+        const alternatives = journey.quotes.filter(
+          (quote) => quote.provider !== journey.last_ride?.provider,
+        );
+        if (
+          alternatives.length > 0
+          && alternatives.every((quote) => quote.estimated_fare_inr > journey.policy.max_total_fare_inr)
+        ) {
+          return `All available backup rides exceeded your ₹${journey.policy.max_total_fare_inr.toLocaleString('en-IN')} max fare. You have no confirmed ride.`;
+        }
+        return 'No eligible backup ride was available. You have no confirmed ride.';
+      }
+      if (reason === 'POLICY_FARE_LIMIT') {
+        return `All available backup rides exceeded your ₹${journey.policy.max_total_fare_inr.toLocaleString('en-IN')} max fare. You have no confirmed ride.`;
+      }
+      if (reason === 'POLICY_RETRY_LIMIT') {
+        return 'Recovery reached your attempt limit. You have no confirmed ride.';
+      }
+      if (reason === 'BOOKING_FAILED') {
+        return 'The provider could not confirm a booking. You have no confirmed ride.';
+      }
+      if (reason === 'QUOTE_REFRESH_FAILED') {
+        return 'The backup quote became unavailable on recheck. You have no confirmed ride.';
+      }
+    }
     return 'Recovery ended. You have no confirmed ride.';
+  }
+  if (
+    journey.state === 'MONITORING'
+    && event?.type === 'SWITCH_REJECTED'
+    && journey.active_ride
+    && !['DRIVER_ARRIVED', 'IN_PROGRESS'].includes(journey.active_ride.state)
+  ) {
+    return 'You chose to keep waiting. Your current ride remains active.';
   }
   if (event?.type === 'QUOTE_REFRESH_FAILED') {
     return journey.active_ride
@@ -88,10 +126,19 @@ export default function JourneyPanel({ id }: { id: string }) {
     queryFn: () => api.journey(id),
     refetchInterval: stream.connection === 'live' ? false : 5000,
   });
+  const [playbackState, setPlaybackState] = useState<{ playing: boolean; speed: 1 | 20 } | null>(null);
   const playback = useMutation({
     mutationFn: (speed: 1 | 20) => api.setPlaybackSpeed(id, speed),
+    onSuccess: (result) => setPlaybackState(result),
     onSettled: () => queryClient.invalidateQueries({ queryKey }),
   });
+  const pause = useMutation({
+    mutationFn: () => api.pause(id),
+    onSuccess: (result) => setPlaybackState(result),
+    onSettled: () => queryClient.invalidateQueries({ queryKey }),
+  });
+  const playbackPending = playback.isPending || pause.isPending;
+  const playbackError = playback.error ?? pause.error;
   const data = query.data;
   const { data: scenarios } = useQuery({
     queryKey: ['demo-scenarios'],
@@ -170,10 +217,17 @@ export default function JourneyPanel({ id }: { id: string }) {
     event.type === 'RECONCILIATION_REQUIRED' || event.type === 'RECONCILED');
   const awaitingSnapshot = reconciliation !== undefined && reconciliation.seq > data.last_event_seq;
   const reconciling = data.state === 'RECONCILING' || data.booking_uncertain || awaitingSnapshot;
+  const reconciliationStep = reconciliation?.payload.step;
   const reconciliationMessage = reconciliation?.type === 'RECONCILED' ? null :
     reconciliation?.payload.reason === 'VERIFICATION_REQUIRED'
       ? 'We couldn’t confirm automatically. Please check before booking again.'
-      : 'Checking whether your booking went through…';
+      : reconciliationStep === 'switch_cancel'
+        ? 'Checking whether the original cancellation was confirmed before booking your replacement…'
+        : reconciliationStep === 'user_cancel'
+          ? 'Checking whether your cancellation was confirmed…'
+          : reconciliationStep === 'replacement'
+            ? 'Checking whether your replacement booking went through…'
+            : 'Checking whether your booking went through…';
   const canBook = data.state === 'WAITING_FOR_RIDE' && !reconciling;
   const canAct = !action && !query.isError && !done && !reconciling;
   const canApprove = canAct && data.state === 'AWAITING_APPROVAL' && data.pending_backup !== null;
@@ -184,10 +238,10 @@ export default function JourneyPanel({ id }: { id: string }) {
   const cancelledPickup = !ride && !reconciling && data.last_ride?.state === 'DRIVER_CANCELLED' &&
     (data.state === 'AWAITING_APPROVAL' || data.state === 'EXHAUSTED');
   const bookedQuote = data.quotes.find((quote) => quote.quote_id === ride?.quote_id);
-  if (destination.arrived && !playback.isPending) {
+  if (destination.arrived && !playbackPending) {
     return <TripCompleted journeyId={data.id} pickup={data.pickup} dropoff={data.dropoff} fare={bookedQuote?.estimated_fare_inr}
       route={destination.route.data} loading={destination.route.isPending && destination.route.isFetching}
-      recovered={stream.events.some(event => event.type === 'RECOVERY_SUCCEEDED')} />;
+      recovered={stream.events.some(event => event.type === 'RECOVERY_SUCCEEDED') || (data.recovery_attempts > 0 && data.last_ride !== null)} />;
   }
 
   const cancellationFee = data.cancellation_fee_notice?.potential_fee_upper_bound_inr ?? (
@@ -204,7 +258,8 @@ export default function JourneyPanel({ id }: { id: string }) {
   const pickupStep = ride?.state === 'IN_PROGRESS' || data.state === 'PICKUP_CONFIRMED' ? 2
     : ride?.state === 'DRIVER_ARRIVED' ? 1 : 0;
   const playbackLabel = boarded ? 'Simulated trip speed' : 'Simulated pickup speed';
-  const speed = boarded ? data.destination_speed ?? 20 : playback.data?.speed;
+  const paused = !boarded && (playbackState?.playing === false || playback.data?.playing === false);
+  const speed = boarded ? data.destination_speed ?? 20 : paused ? undefined : playbackState?.speed ?? playback.data?.speed;
   const practiceAvailable = !!ride && scenarios?.some(scenario => scenario.id === 'S13');
   const canPractice = practiceAvailable && (boarded || data.state === 'MONITORING');
   const applyPractice = (kind: PracticeAction, message: string) => {
@@ -220,31 +275,39 @@ export default function JourneyPanel({ id }: { id: string }) {
           </p>
           <div data-help="simulate" className="grid gap-2 sm:grid-cols-2">
             <button type="button" className="min-h-11 min-w-0 rounded-xl bg-[#563580] px-2 py-2 text-xs font-bold text-white hover:bg-[#382b70] disabled:opacity-55 sm:text-sm"
-              disabled={!canPractice || !!action || playback.isPending || query.isError}
+              disabled={!canPractice || !!action || playbackPending || query.isError}
               onClick={() => applyPractice('stall', 'Simulating a stalled driver…')}>Driver stops moving</button>
             <button type="button" className="min-h-11 min-w-0 rounded-xl border border-[#b8a8e2] bg-white px-2 py-2 text-xs font-bold text-[#382b70] hover:bg-[#fff9f0] disabled:opacity-55 sm:text-sm"
-              disabled={!canPractice || !!action || playback.isPending || query.isError}
+              disabled={!canPractice || !!action || playbackPending || query.isError}
               onClick={() => applyPractice('driver_cancel', 'Simulating driver cancellation…')}>Driver cancels</button>
+            <button type="button" className="min-h-11 min-w-0 rounded-xl border border-[#b8a8e2] bg-white px-2 py-2 text-xs font-bold text-[#382b70] hover:bg-[#fff9f0] disabled:opacity-55 sm:col-span-2 sm:text-sm"
+              disabled={!canPractice || !!action || playbackPending || query.isError}
+              onClick={() => void act('Simulating driver cancellation request…', () => api.driverMessage(id, 'Please cancel kar do, I am not coming.'))}>Driver asks to cancel</button>
           </div>
         </section>
       )}
       <p className="text-sm font-bold">{playbackLabel}</p>
       <div data-help="speed" className="grid grid-cols-2 items-stretch gap-2 sm:flex sm:flex-wrap">
-        <button type="button" aria-label={`Fast-forward ${boarded ? 'trip' : 'pickup'} · 20×`} aria-pressed={speed === 20}
+        <button type="button" aria-label={`Fast-forward ${boarded ? 'trip' : 'pickup'} · 20×`} aria-pressed={!paused && speed === 20}
           className="btn secondary !min-h-11 !px-2 !py-2 !text-xs sm:!px-4 sm:!text-sm"
-          disabled={!!action || query.isError || playback.isPending} onClick={() => playback.mutate(20)}>Fast-forward · 20×</button>
-        <button type="button" aria-pressed={speed === 1} className="btn secondary !min-h-11 !px-2 !py-2 !text-xs sm:!px-4 sm:!text-sm"
-          disabled={!!action || query.isError || playback.isPending} onClick={() => playback.mutate(1)}>Normal speed</button>
+          disabled={!!action || query.isError || playbackPending} onClick={() => { pause.reset(); playback.mutate(20); }}>Fast-forward · 20×</button>
+        <button type="button" aria-pressed={!paused && speed === 1} className="btn secondary !min-h-11 !px-2 !py-2 !text-xs sm:!px-4 sm:!text-sm"
+          disabled={!!action || query.isError || playbackPending} onClick={() => { pause.reset(); playback.mutate(1); }}>Normal speed</button>
+        {!boarded && (
+          <button type="button" aria-pressed={paused} className="btn secondary col-span-2 !min-h-11 !px-2 !py-2 !text-xs sm:col-span-1 sm:w-auto sm:!px-4 sm:!text-sm"
+            disabled={!!action || query.isError || playbackPending} onClick={() => { playback.reset(); pause.mutate(); }}>Pause</button>
+        )}
       </div>
       <p role="status" className="text-sm text-[#e4eaff]">
-        {playback.isPending ? 'Changing playback speed…' : playback.isError ?
-          (playback.error instanceof ApiError && ['PLAYBACK_CATCHING_UP', 'JOURNEY_NOT_OWNED'].includes(playback.error.code)
-            ? playback.error.message : 'Couldn’t change playback speed. Try again.') :
+        {playbackPending ? (pause.isPending ? 'Pausing pickup…' : 'Changing playback speed…') : playbackError ?
+          (playbackError instanceof ApiError && ['PLAYBACK_CATCHING_UP', 'JOURNEY_NOT_OWNED'].includes(playbackError.code)
+            ? playbackError.message : 'Couldn’t change playback speed. Try again.') :
+          paused ? 'Pickup paused. Choose 1× or 20× to resume.' :
           speed ? `${boarded ? 'Trip' : 'Pickup'} running at ${speed}×.` : 'Speeds up pickup. Confirm boarding when you’re in.'}
       </p>
       {canPractice && (
         <div className="mt-1 grid gap-2 border-t border-white/20 pt-3">
-          <button data-help="skip-ride" type="button" className="btn secondary !min-h-11" disabled={!!action || playback.isPending || query.isError}
+          <button data-help="skip-ride" type="button" className="btn secondary !min-h-11" disabled={!!action || playbackPending || query.isError}
             onClick={() => applyPractice(boarded ? 'dropoff' : 'pickup', boarded ? 'Going to drop-off…' : 'Bringing the driver to pickup…')}>
             {boarded ? 'Skip to drop-off' : 'Skip to pickup'}
           </button>
@@ -368,7 +431,21 @@ export default function JourneyPanel({ id }: { id: string }) {
                 {action && <p role="status">{action}</p>}
                 {error && <p role="alert" className="error">{error}</p>}
               </>
-            ) : <p className={styles.pickupStatus}>{pickupStatus}</p>}
+            ) : (
+              <>
+                <p className={styles.pickupStatus}>{pickupStatus}</p>
+                {(data.state === 'EXHAUSTED' || data.state === 'USER_CANCELLED') && (
+                  <div className="button-row">
+                    <Link
+                      href={data.state === 'EXHAUSTED' ? `/book?edit=${encodeURIComponent(id)}` : '/book'}
+                      className="btn"
+                    >
+                      {data.state === 'EXHAUSTED' ? 'Get a new ride' : 'Plan a new ride'}
+                    </Link>
+                  </div>
+                )}
+              </>
+            )}
             {ride?.state === 'DRIVER_ARRIVED' && !done && <div className="button-row">
               <button id="confirm-boarding" className="btn scroll-mt-24" disabled={!canBoard} onClick={() => void act('Confirming boarding…', () => api.confirmPickup(id, data.version))}>Confirm boarding</button>
             </div>}

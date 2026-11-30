@@ -8,6 +8,7 @@ import { api } from '@/lib/api/client';
 export interface ParsedIntentResult {
   pickup: string | null;
   dropoff: string | null;
+  max_fare_inr: number | null;
   source: string;
   original_text: string;
 }
@@ -53,6 +54,7 @@ export function AiRequestInput({
       onIntentParsed({
         pickup: parsed.pickup,
         dropoff: parsed.dropoff,
+        max_fare_inr: parsed.max_fare_inr ?? null,
         source: parsed.source,
         original_text: trimmed,
       });
@@ -72,7 +74,7 @@ export function AiRequestInput({
 
   return (
     <div
-      className={`relative rounded-2xl bg-gradient-to-b from-[#e7edff] to-[#fffdf8] border border-[#d9dbe7] p-5 shadow-[0_8px_32px_rgba(39,59,119,0.12)] ${className}`}
+      className={`relative rounded-2xl bg-gradient-to-b from-[#e7edff] to-[#fffdf8] border border-[#d9dbe7] p-5 max-sm:p-3.5 shadow-[0_8px_32px_rgba(39,59,119,0.12)] ${className}`}
     >
       {/* Header bar */}
       <div className="flex items-center justify-between gap-3 mb-3">
@@ -114,7 +116,7 @@ export function AiRequestInput({
         <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#d9dbe7] px-3 py-2 bg-[#edf1ff]/50 rounded-b-xl">
           <div className="flex items-center gap-1.5 text-[11px] text-[#475673]/70">
             <Bot className="h-3.5 w-3.5 text-[#5135ab]" />
-            <span>Review suggested locations, pickup time and budget</span>
+            <span>Review suggested locations and budget</span>
           </div>
 
           <Button

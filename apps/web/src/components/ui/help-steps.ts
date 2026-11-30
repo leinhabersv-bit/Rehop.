@@ -31,9 +31,9 @@ const review = [
 const journey = [
   step('[data-help="pickup-eta"]', 'Your driver’s approach', 'Check the pickup ETA and distance above the map. The car shows the simulated driver’s position on the way to you.'),
   step('[data-help="destination-eta"]', 'Your destination ETA', 'See the estimated arrival time and remaining distance. The car follows the destination route on the map.'),
-  step('[data-help="speed"]', 'Playback speed', 'Use 20× to watch the simulated ride faster. Tap Normal speed to return to 1×. This also works after boarding.'),
+  step('[data-help="speed"]', 'Playback speed', 'Use 20× to watch the simulated ride faster, tap Normal speed to return to 1×, or Pause before boarding. This also works after boarding.'),
   step('[data-help="skip-ride"]', 'Skip ahead', 'Jump to pickup, then confirm boarding. After boarding, Skip to drop-off opens your receipt.'),
-  step('[data-help="simulate"]', 'Simulate a pickup problem', 'Tap Driver stops moving for a first test, or try Driver cancels. Watch what pickup protection does next.'),
+  step('[data-help="simulate"]', 'Simulate a pickup problem', 'Tap Driver stops moving for a first test, or try Driver cancels or Driver asks to cancel. Watch what pickup protection does next.'),
   step('#recovery-title', 'Pickup protection', 'See what changed and why Ride & Seek is watching the pickup. Backup offers appear here for review when your approval is needed.'),
   step('#driver-message-title', 'Driver messages', 'Read the original message, what it may mean, and whether AI or keyword rules interpreted it. It’s one signal the app weighs alongside telemetry and your limits.'),
   step('#review-switch, #review-replacement', 'Review a backup', 'Check the replacement fare, pickup time, and any possible cancellation fee before deciding.'),
