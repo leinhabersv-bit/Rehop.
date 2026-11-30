@@ -58,7 +58,7 @@ export default function SwitchReview({
         </p>
         <div className="inline-note">
           <strong>{providerName[candidate.provider]}</strong>
-          <p>Estimated fare ₹{candidate.estimated_fare_inr} · Pickup in {Math.ceil(candidate.pickup_eta_sec / 60)} min</p>
+          <p>Estimated fare ₹{candidate.estimated_fare_inr} · Pickup in {Math.max(1, Math.ceil(candidate.pickup_eta_sec / 60))} min</p>
         </div>
         {original && (
           <div className="inline-note">

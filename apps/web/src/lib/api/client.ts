@@ -99,6 +99,7 @@ export const api = {
       pickup: string | null;
       dropoff: string | null;
       need_in_minutes: number | null;
+      max_fare_inr?: number | null;
       source: string;
       requires_confirmation: boolean;
     }>('/api/v1/intent/parse', { text }),
@@ -127,6 +128,7 @@ export const api = {
   tick: (id: string, steps = 6) => post<Journey>(`/api/v1/journeys/${id}/tick`, { steps }),
   setPlaybackSpeed: (id: string, speed: 1 | 20) =>
     post<{ playing: boolean; speed: 1 | 20 }>(`/api/v1/journeys/${encodeURIComponent(id)}/play`, { speed }),
+  pause: (id: string) => post<{ playing: boolean; speed: 1 | 20 }>(`/api/v1/journeys/${encodeURIComponent(id)}/pause`, {}),
   practice: (id: string, rideId: string, action: PracticeAction) =>
     post<Journey>(`/api/v1/journeys/${encodeURIComponent(id)}/practice`, {
       action,

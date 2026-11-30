@@ -27,8 +27,8 @@ it.each([
   const html = renderToStaticMarkup(<DriverMessageCard message={driverMessage!} />);
   for (const text of [
     'Driver message', '“Please cancel the ride”', 'Driver wants you to cancel', reader,
-    'Advisory only — RideRescue decides with telemetry and your limits.',
-  ]) expect(html).toContain(text);
+    'Advisory only — RIDE & SEEK decides with telemetry and your limits.',
+  ]) expect(html.replaceAll('&amp;', '&')).toContain(text);
   expect(timeline.slice(1)).toEqual([{ seq: 2, elapsed: '+0:05', label: 'Driver wants you to cancel' }]);
 });
 

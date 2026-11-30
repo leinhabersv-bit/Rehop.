@@ -93,9 +93,13 @@ export function BookingForm({
   const handleIntentConfirmed = (confirmed: {
     pickup: string;
     dropoff: string;
+    maxFare?: number | null;
   }) => {
     setPickup(confirmed.pickup);
     setDropoff(confirmed.dropoff);
+    if (typeof confirmed.maxFare === 'number' && Number.isFinite(confirmed.maxFare) && confirmed.maxFare >= 1) {
+      setMaxFare(String(Math.round(confirmed.maxFare)));
+    }
     setSelectedPickup(null);
     setSelectedDropoff(null);
     setParsedIntent(null);
@@ -135,13 +139,18 @@ export function BookingForm({
       setValidationError('Search for your pickup and destination, then choose a result for each.');
       return;
     }
+    const parsedFare = Number(maxFare);
+    if (!Number.isFinite(parsedFare) || parsedFare < 1 || parsedFare > 100000) {
+      setValidationError('Enter a valid max fare between ₹1 and ₹1,00,000.');
+      return;
+    }
     submitting.current = true;
     setBusy(true);
 
     try {
       const policy = {
         ...PICKUP_POLICY,
-        max_total_fare_inr: Number(maxFare),
+        max_total_fare_inr: parsedFare,
         auto_rebook_on_confirmed_driver_cancel: autoRebook,
       };
       const journey = await api.createJourney(fromLoc, toLoc, policy, calculateNeedBy(DEFAULT_PICKUP_WAIT), scenarioId);
