@@ -46,10 +46,27 @@ test('the intro uses its poster with reduced motion enabled', async ({ page }) =
   await expect(page.locator('html')).toHaveCSS('scroll-behavior', 'auto');
   await expect(page.locator('main .ride-screen')).toHaveCSS('animation-name', 'none');
   const intro = page.getByRole('region', { name: 'RIDE & SEEK' });
-  const video = intro.locator('video');
+  const video = intro.locator('video[aria-hidden=true]');
   await expect(video).not.toHaveAttribute('src');
   await expect(video).toHaveAttribute('poster', /ride-seek-intro\.webp/);
   await expect(intro.getByRole('button', { name: /intro/i })).toHaveCount(0);
+});
+
+test('Watch demo loads the walkthrough on demand and returns focus on close', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(web);
+  const watch = page.getByRole('button', { name: 'Watch demo' });
+  const player = page.locator('video[aria-label="RIDE & SEEK product walkthrough"]');
+  await expect(player).not.toHaveAttribute('src');
+  await watch.click();
+  const dialog = page.getByRole('dialog', { name: 'RIDE & SEEK demo' });
+  await expect(dialog).toBeInViewport();
+  await expect(player).toHaveAttribute('src', '/media/ride-and-seek-demo.mp4');
+  await expect.poll(() => player.evaluate((video: HTMLVideoElement) => video.duration)).toBeCloseTo(229.2, 0);
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+  await expect(player).not.toHaveAttribute('src');
+  await expect(watch).toBeFocused();
 });
 
 test('shared controls navigate home and traverse the current app history', async ({ page }) => {
