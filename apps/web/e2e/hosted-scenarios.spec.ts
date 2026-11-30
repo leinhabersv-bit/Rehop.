@@ -5,15 +5,29 @@ const web = process.env.REHOP_TEST_WEB ?? 'http://localhost:3000';
 const api = process.env.REHOP_TEST_API ?? 'http://localhost:8000';
 
 for (const width of [390, 1366]) {
-  for (const scenario of ['S03', 'S13', 'S15', 'S17']) {
+  for (const scenario of ['S03', 'S04', 'S13', 'S15', 'S17']) {
     test(`${scenario} runs through the hosted picker at ${width}px`, async ({ page, request }) => {
       await page.setViewportSize({ width, height: 900 });
-      await page.goto(`${web}/book`);
+      if (scenario === 'S03' || scenario === 'S04') {
+        await page.goto(web);
+        const shortcuts = page.getByRole('region', { name: 'Try pickup protection' });
+        const shortcut = shortcuts.getByRole('link', { name: scenario === 'S04' ? /Driver cancels/ : /Driver stops moving/ });
+        await expect(shortcut).toBeInViewport();
+        await shortcut.click();
+        await expect(page).toHaveURL(`${web}/book?scenario=${scenario}`);
+      } else {
+        await page.goto(`${web}/book`);
+      }
       const picker = page.getByLabel('Pickup scenario');
-      await expect(picker.locator('option:not(:disabled)')).toHaveCount(5);
+      await expect(picker.locator('option:not(:disabled)')).toHaveCount(6);
       await expect(page.getByRole('link', { name: 'See practice scenarios' })).toBeInViewport();
       await expect(page.getByRole('button', { name: 'Find my ride' })).toBeInViewport({ ratio: 1 });
-      await picker.selectOption(scenario);
+      if (scenario !== 'S03' && scenario !== 'S04') await picker.selectOption(scenario);
+      if (scenario === 'S04') {
+        const auto = page.getByRole('switch', { name: /^Auto-rebook if my driver cancels/ });
+        await expect(auto).toBeChecked();
+        await expect(auto).toBeDisabled();
+      }
       await expect(picker).toHaveValue(scenario);
 
       const creation = page.waitForResponse(response => response.request().method() === 'POST' &&
@@ -32,6 +46,9 @@ for (const width of [390, 1366]) {
         await expect(page.getByText('This practice ride runs at 20× after booking.')).toBeVisible();
         const book = page.getByRole('button', { name: 'Book', exact: true });
         await expect(book).toHaveCount(1);
+        if (scenario === 'S04') {
+          await expect(book).toHaveAccessibleDescription(/automatically book an eligible replacement/);
+        }
         const booking = page.waitForResponse(response => response.url() === `${journey}/book`);
         const playback = page.waitForResponse(response => response.url() === `${journey}/play` && response.ok());
         await book.click();
@@ -44,6 +61,23 @@ for (const width of [390, 1366]) {
         expect((await playing.request().allHeaders())['x-ride-rider']).toBe(rider);
         expect(await playing.json()).toMatchObject({ speed: 20, playing: true });
         await expect(page).toHaveURL(`${web}/journey/${initial.id}`);
+        if (scenario === 'S04') {
+          await expect(page.getByRole('status').filter({ hasText: 'Your driver cancelled. Replacement confirmed' })).toBeVisible();
+          await expect(page.getByRole('button', { name: /Review replacement|Review switch/ })).toHaveCount(0);
+          const replacement: Journey = await (await request.get(journey, { headers })).json();
+          expect(replacement.active_ride_id).toBeTruthy();
+          expect(replacement.active_ride_id).not.toBe(original.active_ride_id);
+          const { events }: { events: Event[] } = await (await request.get(`${journey}/events`, { headers })).json();
+          const types = events.map(event => event.type);
+          expect(types).toContain('DRIVER_CANCELLED');
+          expect(types).toContain('RECOVERY_SUCCEEDED');
+          expect(types).not.toContain('APPROVAL_REQUIRED');
+          expect(types.filter(type => type === 'RIDE_CONFIRMED')).toHaveLength(2);
+          await page.getByRole('button', { name: 'Confirm boarding' }).click({ timeout: 30_000 });
+          await page.getByRole('button', { name: 'Skip to drop-off' }).click();
+          await expect(page.getByRole('heading', { name: 'Trip completed' })).toBeVisible();
+          return;
+        }
         const review = page.getByRole('button', { name: 'Review switch & fee' });
         await expect(review).toBeVisible({ timeout: 30_000 });
         await expect(review).toBeInViewport({ ratio: 1 });

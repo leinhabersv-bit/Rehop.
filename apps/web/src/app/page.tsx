@@ -45,6 +45,8 @@ export default function HomePage() {
   const tracking = active ? `/journey/${encodeURIComponent(active.id)}` : undefined;
   const router = useRouter();
   const locations = useQuery({ queryKey: ['locations'], queryFn: api.locations, staleTime: 60_000, enabled: !active });
+  const scenarios = useQuery({ queryKey: ['demo-scenarios'], queryFn: api.demoScenarios, staleTime: 60_000, retry: false, enabled: !active });
+  const canTryCancellation = scenarios.data?.some(scenario => scenario.id === 'S04');
   const labels = locations.data?.locations.map(({ label }) => label) ?? [];
   const [pickupChoice, setPickup] = useState('');
   const [dropoffChoice, setDropoff] = useState('');
@@ -62,6 +64,27 @@ export default function HomePage() {
     <div className="mx-auto max-w-6xl space-y-5 pb-8 max-sm:space-y-3 max-sm:pb-4 lg:space-y-7">
       <RideUpdate ride={active ?? cancelledRide} receiptId={receiptId} />
       <RideIntro tracking={tracking} />
+      {!active && <section aria-labelledby="try-pickup-title" className="rounded-3xl border border-[#ddd6ef] bg-[#f0edff] p-4 sm:p-5">
+        <h2 id="try-pickup-title" className="text-lg font-black text-[#211a4a]">Try pickup protection</h2>
+        <div className="mt-3 grid gap-2 sm:grid-cols-2 sm:gap-3">
+          {canTryCancellation && <Link href="/book?scenario=S04" className="flex min-w-0 items-center gap-3 rounded-xl border border-[#edcbb8] bg-[#ffdec8] p-3 text-[#352042] hover:bg-[#ffd0b3] focus-visible:outline-2 focus-visible:outline-[#563580]">
+            <RefreshCw size={19} className="shrink-0" aria-hidden="true" />
+            <span className="min-w-0 flex-1">
+              <strong className="block">Driver cancels</strong>
+              <span className="block text-sm">Watch Ride &amp; Seek rebook automatically.</span>
+            </span>
+            <ArrowRight size={17} className="shrink-0" aria-hidden="true" />
+          </Link>}
+          <Link href="/book?scenario=S03" className="flex min-w-0 items-center gap-3 rounded-xl border border-[#c8bfeb] bg-white p-3 text-[#352042] hover:bg-[#f8f6ff] focus-visible:outline-2 focus-visible:outline-[#563580]">
+            <Clock3 size={19} className="shrink-0" aria-hidden="true" />
+            <span className="min-w-0 flex-1">
+              <strong className="block">Driver stops moving</strong>
+              <span className="block text-sm">Review a backup and decide whether to switch.</span>
+            </span>
+            <ArrowRight size={17} className="shrink-0" aria-hidden="true" />
+          </Link>
+        </div>
+      </section>}
       {!active && <div className="grid items-stretch gap-5 max-sm:gap-3 lg:grid-cols-[.92fr_1.08fr] lg:gap-7">
         <section id="trip-planner" tabIndex={-1} aria-labelledby="home-title" className="min-w-0 scroll-mt-28 rounded-[28px] bg-[#fffdf8] p-5 max-sm:scroll-mt-[4.125rem] max-sm:rounded-3xl max-sm:border max-sm:border-[#ece2d7] max-sm:p-4 max-sm:shadow-[0_8px_24px_#171b370a] sm:scroll-mt-20 sm:p-8">
           <h2 id="home-title" className="text-[clamp(2.65rem,5.8vw,5rem)] font-black leading-[.98] tracking-[-.065em] text-[#171b37]">

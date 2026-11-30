@@ -282,7 +282,7 @@ for (const { width, height } of viewports) {
     await page.setViewportSize({ width, height });
     await page.goto(`${web}/book`);
     const picker = page.getByLabel('Pickup scenario');
-    await expect(picker.locator('option:not(:disabled)')).toHaveCount(5);
+    await expect(picker.locator('option:not(:disabled)')).toHaveCount(6);
     await expect(page.getByRole('button', { name: 'Find my ride' })).toBeEnabled();
 
     const creation = page.waitForResponse(

@@ -117,6 +117,7 @@ def test_hosted_demo_gate_and_listing(hosted_api, monkeypatch):
     assert [item["id"] for item in response.json()] == [
         "S01",
         "S03",
+        "S04",
         "S13",
         "S15",
         "S17",
@@ -125,7 +126,7 @@ def test_hosted_demo_gate_and_listing(hosted_api, monkeypatch):
     assert create(client, "S02").json()["error"]["code"] == "SCENARIO_UNAVAILABLE"
     monkeypatch.setenv("DEMO_SCENARIOS", "0")
     assert [item["id"] for item in client.get("/api/v1/demo/scenarios").json()] == ["S01", "S03"]
-    for scenario in ("S13", "S15", "S17"):
+    for scenario in ("S04", "S13", "S15", "S17"):
         response = create(client, scenario)
         assert response.status_code == 422
         assert response.json()["error"]["code"] == "SCENARIO_UNAVAILABLE"
