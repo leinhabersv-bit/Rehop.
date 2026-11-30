@@ -24,7 +24,7 @@ for (const width of [320, 390, 1366]) {
     await expect(page).toHaveURL(/#trip-planner$/);
     await expect(page.getByRole('heading', { name: 'Where to?' })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Review trip details' })).toBeVisible();
-    const protection = page.getByRole('region', { name: 'Pickup protection' });
+    const protection = page.getByRole('region', { name: 'Pickup protection', exact: true });
     await expect(protection.getByText('Driver stalls')).toBeVisible();
     await expect(protection.getByText('Driver cancels')).toBeVisible();
     await expect(page.getByRole('link', { name: /demo/i })).toHaveCount(0);
