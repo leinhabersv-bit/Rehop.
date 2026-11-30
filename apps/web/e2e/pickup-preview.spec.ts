@@ -18,7 +18,7 @@ for (const width of [320, 390, 1366]) {
     await expect(introTitle).toHaveCSS('color', 'rgb(255, 255, 255)');
     await expect(introTitle).toHaveCSS('opacity', '1');
     await expect(page.locator('html')).toHaveCSS('scroll-behavior', 'smooth');
-    await expect(page.locator('main .ride-screen')).toHaveCSS('animation-name', 'ride-reveal');
+    await expect(page.locator('main .ride-screen')).toHaveCSS('animation-name', 'none');
     await page.getByRole('link', { name: 'How it works' }).click();
     await expect(page).toHaveURL(/#ride-features$/);
     const features = page.getByRole('region', { name: 'How RIDE & SEEK works' });

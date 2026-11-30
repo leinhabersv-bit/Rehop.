@@ -156,6 +156,10 @@
 }
 
 @media (prefers-reduced-motion: no-preference) {
+  :global(.ride-screen):has(.scene) {
+    animation-name: none;
+  }
+
   .tagline,
   .action {
     animation: enter .55s .14s cubic-bezier(.22, 1, .36, 1) both;
