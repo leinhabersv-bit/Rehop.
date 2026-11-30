@@ -4,6 +4,7 @@ import { useEffect, useRef } from 'react';
 import Link from 'next/link';
 import { ArrowDown, ArrowRight, Info } from 'lucide-react';
 import styles from './ride-intro.module.css';
+import { RideLogo } from './RideLogo';
 
 const clip = '/images/ride-seek-intro.mp4?v=loop';
 
@@ -55,7 +56,7 @@ export function RideIntro({ tracking }: { tracking?: string }) {
       />
       <div className={styles.content}>
         <h1 id="intro-title" className={styles.title}>
-          <span>RIDE</span>{' '}<span className={styles.secondLine}><span className={styles.amp}>&amp;</span> SEEK</span>
+          <RideLogo className={styles.logo} priority />
         </h1>
         <p className={styles.tagline}>Rides with a backup plan.</p>
         {tracking ? <Link href={tracking} className={styles.action}>

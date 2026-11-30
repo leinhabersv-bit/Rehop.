@@ -7,6 +7,7 @@ import { Navbar, Footer } from '@/components/ui';
 export const metadata: Metadata = {
   title: 'RIDE & SEEK | Rides with a backup plan',
   description: 'Simulation-first AI ride recovery companion.',
+  icons: { icon: '/images/ride-seek-logo.jpg' },
 };
 
 export default function RootLayout({
