@@ -10,6 +10,8 @@ When a pickup stalls, RIDE & SEEK explains the risk, finds a backup, and asks be
 
 **Explainable AI · Rider-controlled recovery · Durable serverless backend**
 
+A flagship product in [Rithik SV's engineering portfolio](https://github.com/leinhabersv-bit).
+
 </div>
 
 > All rides, providers, fares and driver positions are simulated. Success means **pickup confirmed**. 
